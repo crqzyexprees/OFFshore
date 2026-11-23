@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis } from "recharts";
-import { PieChart as PieIcon } from "lucide-react";
-import { BudgetLine, db, Person, Spending } from "../lib/db";
+import { AlertTriangle, ChevronRight, PieChart as PieIcon } from "lucide-react";
+import { Account, BudgetLine, db, Person, Spending, Statement } from "../lib/db";
 import { formatMoney } from "../lib/reference";
 import { monthLabel, shiftMonth, thisMonth } from "../lib/month";
 import { MonthPicker } from "../components/MonthPicker";
 import { CategoryBreakdown } from "../components/CategoryBreakdown";
 import { Card, CardTitle, EmptyState, PageHeader, Stat } from "../components/ui";
+import { coverage, coverageProblems, todayIso } from "../lib/coverage";
 
 const HISTORY = 6; // months in the month-over-month chart
 
@@ -19,14 +20,22 @@ function change(current: number, previous: number): number | null {
   return previous > 0 ? ((current - previous) / previous) * 100 : null;
 }
 
-export function Dashboard({ onImport, onShared }: { onImport: () => void; onShared: () => void }) {
+type Destination = "budgeting" | "links" | "statements" | "shared";
+
+export function Dashboard({ onImport, onGo }: { onImport: () => void; onGo: (page: Destination) => void }) {
   const [month, setMonth] = useState(thisMonth);
   const [history, setHistory] = useState<{ month: string; spending: Spending }[] | null>(null);
   const [budgets, setBudgets] = useState<BudgetLine[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
+  const [notCounted, setNotCounted] = useState(0);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [statements, setStatements] = useState<Statement[]>([]);
 
   useEffect(() => {
     db.getPeople().then(setPeople, () => setPeople([]));
+    db.getReconcile().then((r) => setNotCounted(r.unlinked.length), () => setNotCounted(0));
+    db.getAccounts().then(setAccounts, () => setAccounts([]));
+    db.getStatements().then(setStatements, () => setStatements([]));
   }, []);
 
   useEffect(() => {
@@ -43,10 +52,23 @@ export function Dashboard({ onImport, onShared }: { onImport: () => void; onShar
   const budgeted = budgets.filter((b) => b.budget_cents != null);
   const budgetTotal = budgeted.reduce((sum, b) => sum + (b.budget_cents ?? 0), 0);
   const budgetLeft = budgetTotal - budgeted.reduce((sum, b) => sum + b.spent_cents, 0);
+  const over = budgeted
+    .map((b) => ({ category: b.category, cents: b.spent_cents - (b.budget_cents ?? 0) }))
+    .filter((b) => b.cents > 0)
+    .sort((a, b) => b.cents - a.cents);
+  const withdrawn = current?.spending.withdrawn_cents ?? 0;
 
   const owedToYou = people.reduce((sum, p) => sum + Math.max(0, p.balance_cents), 0);
   const youOwe = people.reduce((sum, p) => sum + Math.max(0, -p.balance_cents), 0);
-  const count = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+  const attention: { text: string; to: Destination }[] = [
+    ...over.map((b) => ({ text: `${b.category} is ${formatMoney(b.cents)} over budget`, to: "budgeting" as const })),
+    ...(notCounted > 0
+      ? [{ text: `${plural(notCounted, "shared expense you paid is", "shared expenses you paid are")} unlinked, so not counted yet`, to: "links" as const }]
+      : []),
+    ...coverageProblems(coverage(accounts, statements, todayIso())).map((text) => ({ text, to: "statements" as const })),
+  ];
 
   return (
     <div>
@@ -56,40 +78,73 @@ export function Dashboard({ onImport, onShared }: { onImport: () => void; onShar
         actions={<MonthPicker month={month} onChange={setMonth} latest={thisMonth()} />}
       />
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+      <div className={`grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6 ${withdrawn > 0 ? "xl:grid-cols-4" : "lg:grid-cols-3"}`}>
         <Stat
           label="Spending"
           value={formatMoney(total)}
           caption={`For ${monthLabel(month)}${pct === null ? "" : ` · ${pct > 0 ? "+" : ""}${pct.toFixed(1)}% vs last month`}`}
         />
-        <Stat
-          label="Budget left"
-          value={budgeted.length ? formatMoney(budgetLeft) : "—"}
-          tone={budgeted.length && budgetLeft < 0 ? "bad" : undefined}
-          caption={budgeted.length ? `Of ${formatMoney(budgetTotal)} budgeted` : "No Budgets set for this month"}
-        />
-        <Stat
-          label="Cash withdrawn"
-          value={formatMoney(current?.spending.withdrawn_cents ?? 0)}
-          caption="ATM withdrawals, not counted as spending"
-        />
+        {over.length > 0 ? (
+          <Stat
+            label="Budgets"
+            value={`${over.length} over`}
+            tone="bad"
+            caption={`${over.map((b) => b.category).join(", ")} · ${formatMoney(budgetLeft)} left overall`}
+          />
+        ) : (
+          <Stat
+            label="Budget left"
+            value={budgeted.length ? formatMoney(budgetLeft) : "—"}
+            caption={budgeted.length ? `Of ${formatMoney(budgetTotal)} budgeted` : "No Budgets set for this month"}
+          />
+        )}
+        <button onClick={() => onGo("shared")} className="text-left rounded-2xl focus-visible:outline-2 focus-visible:outline-accent">
+          <Card className="h-full p-5 hover:border-field transition-colors">
+            <p className="text-sm text-muted">Shared balances</p>
+            {people.length === 0 ? (
+              <>
+                <p className="text-3xl font-bold tabular-nums mt-2 text-ink">—</p>
+                <p className="text-sm text-muted mt-2">Nothing shared yet</p>
+              </>
+            ) : (
+              <div className="mt-2 space-y-1">
+                <p className="flex items-baseline justify-between gap-3">
+                  <span className="text-sm text-muted">Owed to you</span>
+                  <span className={`text-xl font-bold tabular-nums ${owedToYou > 0 ? "text-emerald-700 dark:text-emerald-400" : "text-ink"}`}>
+                    {formatMoney(owedToYou)}
+                  </span>
+                </p>
+                <p className="flex items-baseline justify-between gap-3">
+                  <span className="text-sm text-muted">You owe</span>
+                  <span className={`text-xl font-bold tabular-nums ${youOwe > 0 ? "text-red-600 dark:text-red-400" : "text-ink"}`}>
+                    {formatMoney(youOwe)}
+                  </span>
+                </p>
+              </div>
+            )}
+          </Card>
+        </button>
+        {withdrawn > 0 && (
+          <Stat label="Cash withdrawn" value={formatMoney(withdrawn)} caption="ATM withdrawals, not counted as spending" />
+        )}
       </div>
 
-      {people.length > 0 && (
-        <button onClick={onShared} className="mb-6 grid w-full grid-cols-1 gap-4 text-left md:grid-cols-2">
-          <Stat
-            label="Owed to you"
-            value={formatMoney(owedToYou)}
-            tone={owedToYou > 0 ? "good" : undefined}
-            caption={owedToYou > 0 ? `From ${count(people.filter((p) => p.balance_cents > 0).length)}` : "Nobody owes you anything"}
-          />
-          <Stat
-            label="You owe"
-            value={formatMoney(youOwe)}
-            tone={youOwe > 0 ? "bad" : undefined}
-            caption={youOwe > 0 ? `To ${count(people.filter((p) => p.balance_cents < 0).length)}` : "You're all settled up"}
-          />
-        </button>
+      {attention.length > 0 && (
+        <Card className="p-6 mb-6">
+          <CardTitle>Needs attention</CardTitle>
+          <ul className="divide-y divide-line">
+            {attention.map((item) => (
+              <li key={item.text}>
+                <button onClick={() => onGo(item.to)}
+                  className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-2.5 text-left text-sm text-ink hover:bg-surface-muted/60">
+                  <AlertTriangle size={16} className="shrink-0 text-amber-600 dark:text-amber-400" />
+                  <span className="flex-1">{item.text}</span>
+                  <ChevronRight size={16} className="shrink-0 text-faint" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Card>
       )}
 
       <Card className="p-6 mb-6">

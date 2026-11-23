@@ -6,7 +6,7 @@ import { Card, CardTitle, PageHeader, buttonGhost, buttonPrimary, field } from "
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** Upload a Splitwise export, say which member you are, then import. */
-export function SplitwiseImport({ onDone, onReconcile }: { onDone: () => void; onReconcile: () => void }) {
+export function SplitwiseImport({ onDone, onLinks }: { onDone: () => void; onLinks: () => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<SplitwisePreview | null>(null);
   const [you, setYou] = useState("");
@@ -116,7 +116,7 @@ export function SplitwiseImport({ onDone, onReconcile }: { onDone: () => void; o
             )}
             <p className="text-muted">
               Expenses you paid by card count once they're linked to the card charge.{" "}
-              <button onClick={onReconcile} className="font-medium text-ink underline underline-offset-4">Go to Reconcile</button>
+              <button onClick={onLinks} className="font-medium text-ink underline underline-offset-4">Go to Links</button>
             </p>
             <button onClick={onDone} className={buttonPrimary}>Done</button>
           </div>

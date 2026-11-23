@@ -14,6 +14,14 @@ _Avoid_: Card (a credit card is one kind of Account)
 One document from a bank listing an Account's Transactions for a billing period, as printed on the Statement. A Statement is identified by its Account and billing period; importing the same period again replaces it.
 _Avoid_: Bill, PDF, file
 
+**Gap**:
+Days between two of an Account's Statements that no Statement covers: the next Statement doesn't start the day after the previous one ends.
+_Avoid_: Missing month, hole
+
+**Overlap**:
+Days that two of an Account's Statements both cover, though their billing periods differ. Transactions on those days may be counted twice until one Statement is deleted or corrected.
+_Avoid_: Duplicate, conflict
+
 **Export**:
 A CSV, OFX or QFX file a bank offers for download in place of a PDF Statement. Importing one creates a Statement like a PDF does; an OFX/QFX file names its Account and billing period, but a CSV usually names neither, so the user gives them.
 _Avoid_: Download, CSV statement
@@ -96,6 +104,14 @@ _Avoid_: Portion, cut, amount owed
 The connection between a Shared Expense the user paid and the Purchase that paid for it. Once linked, that Purchase counts as the user's Share.
 _Avoid_: Match, reconciliation
 
+**Unlinked**:
+A Shared Expense the user paid that is neither Linked nor Paid outside, so none of it is Spending yet.
+_Avoid_: Not counted, pending, unmatched
+
+**Paid outside**:
+A Shared Expense the user paid with cash or an Account they don't track. The user's Share counts as Spending without a Link. A Shared Expense is never both Linked and Paid outside.
+_Avoid_: Standalone, cash expense, off-book
+
 **Settlement**:
 Money paid between the user and a Person toward their Balance, all of it or part. It changes the Balance, never Spending.
 _Avoid_: Payment, settle-up, repayment
@@ -107,7 +123,7 @@ _Avoid_: Debt, IOU, net
 ### Planning
 
 **Budget**:
-The most a user means to spend in a Category each month, compared with that month's Spending. A Budget applies from the month it is set until it is changed or removed; changing it never changes earlier months.
+The most a user means to spend in a Category each month, compared with that month's Spending. A Budget applies from the month it is set until it is changed or removed; changing it never changes earlier months. A Category is over budget when its Spending exceeds its Budget.
 _Avoid_: Limit, plan, target
 
 ### Keeping data

@@ -219,13 +219,22 @@ export interface ImportResult {
     override_kind: Kind | null;
     override_category: string | null;
   }[];
-  /** Shared Expenses whose card charge isn't in the new import: unlinked, waiting on Reconcile. */
+  /** Shared Expenses whose Purchase isn't in the new import: now Unlinked again. */
   unmatched_links: {
     expense_id: number;
     expense_description: string;
     date: string;
     description: string;
     amount_cents: number;
+  }[];
+  /** The Account's other Statements this one shares days with (an Overlap). */
+  overlaps: {
+    statement_id: number;
+    file_name: string | null;
+    period_start: string;
+    period_end: string;
+    overlap_start: string;
+    overlap_end: string;
   }[];
 }
 
@@ -263,7 +272,7 @@ export const db = {
   getStatements: () => request<Statement[]>("/api/statements"),
 
   /** Removes the Statement with its Transactions and any edits made to them. */
-  /** `unlinked_shared`: Shared Expenses its charges paid for, now waiting on Reconcile again. */
+  /** `unlinked_shared`: Shared Expenses its Purchases paid for, now Unlinked again. */
   deleteStatement: (id: number) =>
     request<{ ok: true; unlinked_shared: { id: number; date: string; description: string }[] }>(`/api/statements/${id}`, { method: "DELETE" }),
 

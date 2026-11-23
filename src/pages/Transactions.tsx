@@ -78,13 +78,67 @@ export function Transactions({ accounts, onImport, onSplit, onShared }: {
   const isEditing = (tx: Transaction, field: "kind" | "category") =>
     editing?.id === tx.id && editing.field === field;
 
+  // The kind and Category buttons; in a narrow window they sit under the merchant.
+  const kindControl = (tx: Transaction) => (
+    isEditing(tx, "kind") ? (
+      <select
+        autoFocus
+        defaultValue={tx.kind}
+        onChange={(e) => handleOverride(tx, { kind: e.target.value })}
+        onBlur={() => setEditing(null)}
+        className="border border-line rounded-md px-2 py-1 text-sm"
+      >
+        {reference?.kinds.map((k) => (
+          <option key={k.id} value={k.id}>
+            {k.name}
+          </option>
+        ))}
+      </select>
+    ) : (
+      <button
+        onClick={() => setEditing({ id: tx.id, field: "kind" })}
+        className="px-2 py-0.5 rounded-md border border-line text-xs text-ink-soft hover:border-field hover:bg-surface-muted"
+      >
+        {kindName(reference, tx.kind)}
+      </button>
+    )
+  );
+  const categoryControl = (tx: Transaction) => (
+    !hasCategory(reference, tx.kind) ? (
+      <span className="text-xs text-faint">—</span>
+    ) : isEditing(tx, "category") ? (
+      <select
+        autoFocus
+        defaultValue={tx.category ?? "Other"}
+        onChange={(e) => handleOverride(tx, { category: e.target.value })}
+        onBlur={() => setEditing(null)}
+        className="border border-line rounded-md px-2 py-1 text-sm"
+      >
+        {reference?.categories.map((c) => (
+          <option key={c} value={c}>
+            {c}
+          </option>
+        ))}
+      </select>
+    ) : (
+      <button
+        onClick={() => setEditing({ id: tx.id, field: "category" })}
+        className="inline-flex items-center gap-1.5 pl-0.5 pr-2.5 py-0.5 rounded-full text-xs text-ink hover:brightness-110"
+        style={{ backgroundColor: `${categoryColor(tx.category ?? "Other")}22` }}
+      >
+        <CategoryIcon name={tx.category ?? "Other"} size={20} />
+        {tx.category}
+      </button>
+    )
+  );
+
   const total = (spending?.categories ?? []).reduce((sum, c) => sum + c.cents, 0);
   const top = [...(spending?.categories ?? [])].sort((x, y) => y.cents - x.cents)[0];
 
   return (
     <div>
       <PageHeader
-        title="Personal transactions"
+        title="Transactions"
         subtitle="Click a kind or category to correct it. Your edits are kept when a statement is imported again."
         actions={<MonthPicker month={month} onChange={setMonth} latest={thisMonth()} />}
       />
@@ -106,7 +160,11 @@ export function Transactions({ accounts, onImport, onSplit, onShared }: {
       {spending && spending.categories.length > 0 && (
         <Card className="p-6 mb-6">
           <CardTitle>Spending by category</CardTitle>
-          <CategoryBreakdown categories={spending.categories} />
+          <CategoryBreakdown
+            categories={spending.categories}
+            selected={filter.category}
+            onSelect={(c) => set({ category: filter.category === c ? "" : c })}
+          />
         </Card>
       )}
 
@@ -185,10 +243,10 @@ export function Transactions({ accounts, onImport, onSplit, onShared }: {
           <table className="w-full text-sm">
             <thead className="sticky top-0 z-10">
               <tr className="text-left text-sm text-muted border-b border-line bg-surface-muted">
-                <th className="py-3 px-4 font-medium">Date</th>
+                <th className="hidden sm:table-cell py-3 px-4 font-medium">Date</th>
                 <th className="py-3 px-4 font-medium">Merchant</th>
-                <th className="py-3 px-4 font-medium">Kind</th>
-                <th className="py-3 px-4 font-medium">Category</th>
+                <th className="hidden md:table-cell py-3 px-4 font-medium">Kind</th>
+                <th className="hidden md:table-cell py-3 px-4 font-medium">Category</th>
                 <th className="py-3 px-4 font-medium text-right">Amount</th>
                 <th className="py-3 pr-4 font-medium"><span className="sr-only">Share</span></th>
               </tr>
@@ -198,7 +256,7 @@ export function Transactions({ accounts, onImport, onSplit, onShared }: {
                 const account = accountById(tx.account_id);
                 return (
                   <tr key={tx.id} className="border-b border-line-soft last:border-0 hover:bg-surface-muted/50">
-                    <td className="py-3 px-4 text-muted whitespace-nowrap tabular-nums">{tx.date}</td>
+                    <td className="hidden sm:table-cell py-3 px-4 text-muted whitespace-nowrap tabular-nums">{tx.date}</td>
                     <td className="py-3 px-4 max-w-xs">
                       <div className="flex items-center gap-2 min-w-0">
                         {accounts.length > 1 && account && (
@@ -215,58 +273,17 @@ export function Transactions({ accounts, onImport, onSplit, onShared }: {
                           </span>
                         )}
                       </div>
+                      <div className="md:hidden mt-1.5 flex flex-wrap items-center gap-2">
+                        <span className="sm:hidden text-xs text-muted tabular-nums">{tx.date}</span>
+                        {kindControl(tx)}
+                        {categoryControl(tx)}
+                      </div>
                     </td>
-                    <td className="py-3 px-4">
-                      {isEditing(tx, "kind") ? (
-                        <select
-                          autoFocus
-                          defaultValue={tx.kind}
-                          onChange={(e) => handleOverride(tx, { kind: e.target.value })}
-                          onBlur={() => setEditing(null)}
-                          className="border border-line rounded-md px-2 py-1 text-sm"
-                        >
-                          {reference?.kinds.map((k) => (
-                            <option key={k.id} value={k.id}>
-                              {k.name}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <button
-                          onClick={() => setEditing({ id: tx.id, field: "kind" })}
-                          className="px-2 py-0.5 rounded-md border border-line text-xs text-ink-soft hover:border-field hover:bg-surface-muted"
-                        >
-                          {kindName(reference, tx.kind)}
-                        </button>
-                      )}
+                    <td className="hidden md:table-cell py-3 px-4">
+                      {kindControl(tx)}
                     </td>
-                    <td className="py-3 px-4">
-                      {!hasCategory(reference, tx.kind) ? (
-                        <span className="text-xs text-faint">—</span>
-                      ) : isEditing(tx, "category") ? (
-                        <select
-                          autoFocus
-                          defaultValue={tx.category ?? "Other"}
-                          onChange={(e) => handleOverride(tx, { category: e.target.value })}
-                          onBlur={() => setEditing(null)}
-                          className="border border-line rounded-md px-2 py-1 text-sm"
-                        >
-                          {reference?.categories.map((c) => (
-                            <option key={c} value={c}>
-                              {c}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <button
-                          onClick={() => setEditing({ id: tx.id, field: "category" })}
-                          className="inline-flex items-center gap-1.5 pl-0.5 pr-2.5 py-0.5 rounded-full text-xs text-ink hover:brightness-110"
-                          style={{ backgroundColor: `${categoryColor(tx.category ?? "Other")}22` }}
-                        >
-                          <CategoryIcon name={tx.category ?? "Other"} size={20} />
-                          {tx.category}
-                        </button>
-                      )}
+                    <td className="hidden md:table-cell py-3 px-4">
+                      {categoryControl(tx)}
                     </td>
                     <td
                       className={`py-3 px-4 text-right font-medium whitespace-nowrap tabular-nums ${
@@ -280,7 +297,7 @@ export function Transactions({ accounts, onImport, onSplit, onShared }: {
                       {tx.shared_expense_id !== null ? (
                         <button
                           onClick={onShared}
-                          title="This charge pays for a shared expense; only your share counts"
+                          title="This Purchase pays for a shared expense; only your share counts"
                           className="inline-flex items-center gap-1 rounded-full bg-surface-muted px-2.5 py-0.5 text-xs text-ink-soft hover:text-ink"
                         >
                           <Users size={12} /> Shared
@@ -288,7 +305,7 @@ export function Transactions({ accounts, onImport, onSplit, onShared }: {
                       ) : tx.kind === "purchase" ? (
                         <button
                           onClick={() => onSplit(tx)}
-                          title="Split this charge with other people"
+                          title="Split this Purchase with other people"
                           className="inline-flex items-center gap-1 rounded-md border border-line px-2 py-0.5 text-xs text-ink-soft hover:border-field hover:bg-surface-muted hover:text-ink"
                         >
                           <Split size={12} /> Split

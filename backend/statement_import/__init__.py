@@ -98,6 +98,18 @@ class UnmatchedLink:
 
 
 @dataclass
+class Overlap:
+    """Days this Statement shares with another of the Account's Statements
+    whose billing period differs; Transactions on them may count twice."""
+    statement_id: int
+    file_name: str
+    period_start: str
+    period_end: str
+    overlap_start: str
+    overlap_end: str
+
+
+@dataclass
 class ImportResult:
     statement_id: int
     account_id: int
@@ -109,6 +121,7 @@ class ImportResult:
     rejected: list[dict] = field(default_factory=list)
     unmatched_overrides: list[UnmatchedOverride] = field(default_factory=list)
     unmatched_links: list[UnmatchedLink] = field(default_factory=list)
+    overlaps: list[Overlap] = field(default_factory=list)
 
     def to_json(self) -> dict:
         return {
@@ -175,7 +188,22 @@ def import_statement(
         rejected=rejected,
         unmatched_overrides=unmatched,
         unmatched_links=unlinked,
+        overlaps=overlaps(conn, account["id"], start, end, statement_id),
     )
+
+
+def overlaps(conn, account_id: int, start: date, end: date, statement_id: int) -> list[Overlap]:
+    """The Account's other Statements that cover any of start..end."""
+    return [
+        Overlap(r["id"], r["file_name"], r["period_start"], r["period_end"],
+                max(r["period_start"], start.isoformat()), min(r["period_end"], end.isoformat()))
+        for r in conn.execute(
+            """SELECT id, file_name, period_start, period_end FROM statements
+               WHERE account_id = ? AND id != ? AND period_start <= ? AND period_end >= ?
+               ORDER BY period_start""",
+            (account_id, statement_id, end.isoformat(), start.isoformat()),
+        )
+    ]
 
 
 def _export_rows(export: Export, period, account_kind) -> tuple[list[Row], list[dict]]:

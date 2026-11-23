@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { db, Account, Transaction } from "./lib/db";
 import { connectBackend, inTauri, reportUiReady, shell } from "./lib/backend";
 import { Dashboard } from "./pages/Dashboard";
@@ -8,22 +8,22 @@ import { Statements } from "./pages/Statements";
 import { Settings } from "./pages/Settings";
 import { Budgets } from "./pages/Budgets";
 import { Shared } from "./pages/Shared";
-import { Reconcile } from "./pages/Reconcile";
+import { Links } from "./pages/Links";
 import { People } from "./pages/People";
 import { Groups } from "./pages/Groups";
 import { ThemePreference, useThemePreference } from "./lib/theme";
-import { LucideIcon, Monitor, Moon, Sun } from "lucide-react";
+import { Check, ChevronDown, LucideIcon, Monitor, Moon, Sun } from "lucide-react";
 
 type Page =
-  | "dashboard" | "personal" | "budgeting" | "shared" | "reconcile"
+  | "dashboard" | "transactions" | "budgeting" | "shared" | "links"
   | "statements" | "people" | "groups" | "accounts" | "settings";
 
 const NAV: { id: Page; label: string }[] = [
   { id: "dashboard", label: "Dashboard" },
-  { id: "personal", label: "Personal" },
+  { id: "transactions", label: "Transactions" },
   { id: "budgeting", label: "Budgeting" },
   { id: "shared", label: "Shared" },
-  { id: "reconcile", label: "Reconcile" },
+  { id: "links", label: "Links" },
   { id: "statements", label: "Statements" },
   { id: "people", label: "People" },
   { id: "groups", label: "Groups" },
@@ -42,11 +42,11 @@ function App() {
   const setPage = (next: Page) => {
     window.location.hash = next;
     setPageState(next);
-    if (next !== "shared") setSplitFrom(null); // a charge to split only follows you straight to Shared
+    if (next !== "shared") setSplitFrom(null); // a Purchase to split only follows you straight to Shared
   };
   // Set when another page asks Shared to open on the Splitwise import.
   const [splitwiseImport, setSplitwiseImport] = useState(false);
-  // Set when Personal asks Shared to split one of its card charges.
+  // Set when Transactions asks Shared to split one of its Purchases.
   const [splitFrom, setSplitFrom] = useState<Transaction | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [backend, setBackend] = useState<"connecting" | "ready" | Error>(
@@ -103,7 +103,9 @@ function App() {
             <Logo />
             SplitLens
           </button>
-          <nav className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto text-sm text-zinc-400">
+          {/* Tabs when they all fit; otherwise a menu, so no page is hidden off the edge. */}
+          <PageMenu page={page} onChange={setPage} />
+          <nav className="no-scrollbar hidden min-w-0 flex-1 items-center gap-1 overflow-x-auto text-sm text-zinc-400 min-[1100px]:flex">
             {NAV.map((item) => (
               <button
                 key={item.id}
@@ -122,8 +124,8 @@ function App() {
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-6">
-        {page === "dashboard" && <Dashboard onImport={() => setPage("statements")} onShared={() => setPage("shared")} />}
-        {page === "personal" && (
+        {page === "dashboard" && <Dashboard onImport={() => setPage("statements")} onGo={setPage} />}
+        {page === "transactions" && (
           <Transactions
             accounts={accounts}
             onImport={() => setPage("statements")}
@@ -143,12 +145,12 @@ function App() {
             onImportClosed={() => setSplitwiseImport(false)}
             fromCharge={splitFrom}
             onChargeUsed={() => setSplitFrom(null)}
-            onReconcile={() => setPage("reconcile")}
+            onLinks={() => setPage("links")}
             onPeople={() => setPage("people")}
           />
         )}
-        {page === "reconcile" && (
-          <Reconcile
+        {page === "links" && (
+          <Links
             onImportSplitwise={() => {
               setSplitwiseImport(true);
               setPage("shared");
@@ -161,6 +163,58 @@ function App() {
         {page === "accounts" && <Accounts accounts={accounts} onChange={loadAccounts} />}
         {page === "settings" && <Settings />}
       </main>
+    </div>
+  );
+}
+
+function PageMenu({ page, onChange }: { page: Page; onChange: (page: Page) => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative flex-1 min-[1100px]:hidden">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className="inline-flex items-center gap-1.5 rounded-md bg-zinc-800 px-2.5 py-1.5 text-sm font-medium leading-none text-white"
+      >
+        {NAV.find((item) => item.id === page)?.label}
+        <ChevronDown size={14} className={`transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div role="menu" className="absolute left-0 top-full z-40 mt-2 w-56 rounded-xl border border-zinc-800 bg-zinc-950 p-1.5 shadow-xl">
+          {NAV.map((item) => (
+            <button
+              key={item.id}
+              role="menuitem"
+              onClick={() => {
+                onChange(item.id);
+                setOpen(false);
+              }}
+              className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm ${
+                page === item.id ? "bg-zinc-800 font-medium text-white" : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
+              }`}
+            >
+              {item.label}
+              {page === item.id && <Check size={14} />}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

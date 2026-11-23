@@ -22,7 +22,7 @@ Spending counts the user's Share of a Shared Expense, not what was charged or pa
   Purchase counts as the user's Share instead of its full amount, in the Purchase's
   Category. The other Shares are owed to the user.
 - **The user paid but it isn't linked yet**: it isn't Spending until it is linked on
-  Reconcile, so the card Purchase is never counted twice. If it was paid outside the
+  the Links page, so the card Purchase is never counted twice. If it was paid outside the
   tracked Accounts (cash, say), the user marks it so, and the Share counts on its own.
 - **Settlements** (Splitwise "Payment" rows, "Mark settled") change Balances, never Spending.
 
@@ -35,12 +35,12 @@ keyed by its contents, so importing the same file again adds only new rows.
 
 A link to a Transaction survives the Statement being imported again: links are carried
 over by the same match as Overrides (docs/adr/0005). A Link that matches nothing in the
-new import is reported, like an unmatched Override, and the expense waits on Reconcile
+new import is reported, like an unmatched Override, and the expense waits on the Links page
 again. A Linked Purchase can't be given another kind while it is linked.
 
 ## Consequences
 
 - Spending, the Dashboard and Budgets show what the user actually spent.
-- Until a card-paid expense is linked, that Purchase counts in full; Reconcile lists the
+- Until a card-paid expense is linked, that Purchase counts in full; the Links page lists the
   unlinked ones with suggested matches.
 - Balances per Person are derived, never stored, so they can't drift from the expenses.

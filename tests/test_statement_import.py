@@ -11,6 +11,7 @@ from backend.statement_import import (
     NoTransactions,
     Page,
     import_statement,
+    read_export,
 )
 
 
@@ -246,3 +247,20 @@ def test_every_amount_a_row_can_hold_is_parsed(text):
 
     assert _CELL_AMOUNT.match(text)
     assert _parse_amount(text)[0] > 0
+
+
+def test_overlapping_statements_are_reported_not_refused(conn):
+    """docs: GLOSSARY Overlap. Same period replaces; a different, overlapping one is kept and reported."""
+    account_id = add_account(conn)
+    csv = b"Date,Description,Amount\n2026-11-20,COFFEE,-4.00\n"
+    first = import_statement(conn, read_export(csv, "nov.csv"), account_id=account_id,
+                             period=(date(2026, 11, 1), date(2026, 11, 30)))
+    assert first.overlaps == []
+    second = import_statement(conn, read_export(csv, "mid.csv"), account_id=account_id,
+                              period=(date(2026, 11, 15), date(2026, 12, 15)))
+    [overlap] = second.overlaps
+    assert (overlap.statement_id, overlap.overlap_start, overlap.overlap_end) == (
+        first.statement_id, "2026-11-15", "2026-11-30")
+    again = import_statement(conn, read_export(csv, "nov.csv"), account_id=account_id,
+                             period=(date(2026, 11, 1), date(2026, 11, 30)))
+    assert again.replaced and [o.file_name for o in again.overlaps] == ["mid.csv"]

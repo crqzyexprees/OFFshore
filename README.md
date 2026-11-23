@@ -9,14 +9,14 @@ A fully local desktop app (**Tauri + React** UI, **Python** backend) that reads 
 - **PDF import** — finds the Account, billing period and Transactions; bad lines are reported, never silently stored
 - **CSV / OFX / QFX import** — bank Exports; OFX files name their Account and period, CSV files ask for them
 - **On-device Category prediction** — a small sentence-embedding model (MiniLM, ONNX Runtime) matches each transaction to its most similar labelled example, your own corrections first
-- **SQLite storage** — Accounts, transactions, duplicate statement detection
-- **Spending dashboard** — Category breakdown with donut chart
+- **SQLite storage** — Accounts, transactions, duplicate statement detection; Statements are listed per Account with any Gap or Overlap between them
+- **Spending dashboard** — Category breakdown, Budgets over, Unlinked shared expenses, and Statement Gaps and Overlaps in one "Needs attention" list
 - **Credit cards and bank accounts** — every Transaction is a Purchase, Refund, Transfer, Income, Withdrawal or Reward (see [GLOSSARY.md](GLOSSARY.md))
 - **Budgets** — a monthly amount per Category, carried forward until you change it, shown against Spending
 - **Backups** — save everything to `~/Documents/SplitLens Backups/`, optionally encrypted with a password (scrypt + AES-256-GCM); restoring keeps a copy of the data it replaces
 - **Overrides** — correct a Transaction's kind or Category; re-importing a Statement keeps them
-- **Shared expenses** — split costs with People and Groups, by hand or imported from Splitwise; only your Share counts as Spending ([ADR 0007](docs/adr/0007-spending-counts-your-share-of-shared-expenses.md)). Split a card charge straight from Personal, edit an expense, and record full or partial payments
-- **Reconcile** — link each shared expense you paid to the card charge that paid for it; links survive re-importing a Statement, and any that can't are reported
+- **Shared expenses** — split costs with People and Groups, by hand or imported from Splitwise; only your Share counts as Spending ([ADR 0007](docs/adr/0007-spending-counts-your-share-of-shared-expenses.md)). Split a Purchase straight from Transactions, edit an expense, and record full or partial Settlements
+- **Links** — link each shared expense you paid to the Purchase that paid for it; Links survive re-importing a Statement, and any that can't are reported
 - **Spreadsheet copy** — all your data as a zip of CSV files, readable in any spreadsheet app
 
 ## Architecture

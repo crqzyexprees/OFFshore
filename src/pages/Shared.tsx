@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Pencil, Trash2, Users } from "lucide-react";
+import { Pencil, Plus, Trash2, Users } from "lucide-react";
 import { db, Group, NewSharedExpense, Person, Settlement, SharedExpense, Transaction } from "../lib/db";
 import { categoryColor } from "../lib/categories";
 import { formatMoney, useReference } from "../lib/reference";
@@ -10,12 +10,12 @@ import { Card, CardTitle, EmptyState, PageHeader, buttonGhost, buttonPrimary, fi
 const label = "mb-2 block text-sm font-medium text-ink-soft";
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export function Shared({ onReconcile, onPeople, startImport = false, onImportClosed, fromCharge = null, onChargeUsed }: {
-  onReconcile: () => void;
+export function Shared({ onLinks, onPeople, startImport = false, onImportClosed, fromCharge = null, onChargeUsed }: {
+  onLinks: () => void;
   onPeople: () => void;
   startImport?: boolean;
   onImportClosed?: () => void;
-  /** A card charge to split ("Split" on Personal): the form starts from it, linked to it. */
+  /** A Purchase to split ("Split" on Transactions): the form starts from it, linked to it. */
   fromCharge?: Transaction | null;
   onChargeUsed?: () => void;
 }) {
@@ -24,6 +24,7 @@ export function Shared({ onReconcile, onPeople, startImport = false, onImportClo
   const [expenses, setExpenses] = useState<SharedExpense[] | null>(null);
   const [settlements, setSettlements] = useState<Settlement[]>([]);
   const [importing, setImporting] = useState(startImport);
+  const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<SharedExpense | null>(null);
   const [charge, setCharge] = useState<Transaction | null>(fromCharge);
   const [paymentFor, setPaymentFor] = useState<{ personId: number; direction: Settlement["direction"] } | null>(null);
@@ -57,8 +58,10 @@ export function Shared({ onReconcile, onPeople, startImport = false, onImportClo
     }
   };
 
+  const formOpen = adding || editing !== null || charge !== null;
+
   if (importing) {
-    return <SplitwiseImport onDone={() => { setImporting(false); onImportClosed?.(); load(); }} onReconcile={onReconcile} />;
+    return <SplitwiseImport onDone={() => { setImporting(false); onImportClosed?.(); load(); }} onLinks={onLinks} />;
   }
 
   return (
@@ -66,12 +69,21 @@ export function Shared({ onReconcile, onPeople, startImport = false, onImportClo
       <PageHeader
         title="Shared expenses"
         subtitle="Costs you split with other people. Only your share counts as your spending."
-        actions={<button className={buttonGhost} onClick={() => setImporting(true)}>Import from Splitwise</button>}
+        actions={
+          <>
+            <button className={buttonGhost} onClick={() => setImporting(true)}>Import from Splitwise</button>
+            {people.length > 0 && !formOpen && (
+              <button className={buttonPrimary} onClick={() => setAdding(true)}>
+                <Plus size={15} /> Add shared expense
+              </button>
+            )}
+          </>
+        }
       />
 
       {error && <p className="mb-4 text-sm text-red-600 dark:text-red-400">{error}</p>}
 
-      <ExpenseForm
+      {(formOpen || people.length === 0) && <ExpenseForm
         key={editing ? `edit-${editing.id}` : charge ? `charge-${charge.id}` : "new"}
         people={people}
         groups={groups}
@@ -79,12 +91,13 @@ export function Shared({ onReconcile, onPeople, startImport = false, onImportClo
         editing={editing}
         fromCharge={charge}
         onDone={() => {
+          setAdding(false);
           setEditing(null);
           setCharge(null);
           onChargeUsed?.();
           load();
         }}
-      />
+      />}
 
       <Balances
         people={people}
@@ -105,7 +118,7 @@ export function Shared({ onReconcile, onPeople, startImport = false, onImportClo
         ) : (
           <ul className="space-y-2">
             {expenses.map((e) => (
-              <ExpenseRow key={e.id} expense={e} onReconcile={onReconcile}
+              <ExpenseRow key={e.id} expense={e} onLinks={onLinks}
                 onEdit={() => {
                   setCharge(null);
                   setEditing(e);
@@ -153,9 +166,9 @@ export function Shared({ onReconcile, onPeople, startImport = false, onImportClo
   );
 }
 
-function ExpenseRow({ expense: e, onReconcile, onEdit, onDelete }: {
+function ExpenseRow({ expense: e, onLinks, onEdit, onDelete }: {
   expense: SharedExpense;
-  onReconcile: () => void;
+  onLinks: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }) {
@@ -166,8 +179,8 @@ function ExpenseRow({ expense: e, onReconcile, onEdit, onDelete }: {
       ? <span className="rounded-full bg-surface-muted px-2.5 py-0.5 text-xs text-ink-soft">Linked to {e.transaction.description}</span>
       : e.standalone
         ? <span className="rounded-full bg-surface-muted px-2.5 py-0.5 text-xs text-ink-soft">Paid outside your accounts</span>
-        : <button onClick={onReconcile} className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs text-amber-800 hover:underline dark:bg-amber-950/60 dark:text-amber-300">
-            Not counted yet · link on Reconcile
+        : <button onClick={onLinks} className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs text-amber-800 hover:underline dark:bg-amber-950/60 dark:text-amber-300">
+            Unlinked · link it on Links
           </button>;
   return (
     <li className="rounded-xl border border-line px-4 py-3">
@@ -286,7 +299,7 @@ const BLANK: Draft = {
   withIds: [], mode: "equal", custom: {}, yourShareText: "",
 };
 
-/** The form's starting point: blank, an expense being edited, or a card charge to split. */
+/** The form's starting point: blank, an expense being edited, or a Purchase to split. */
 function startFrom(editing: SharedExpense | null, charge: Transaction | null): Draft {
   if (editing) {
     const e = editing;
@@ -326,7 +339,7 @@ function ExpenseForm({ people, groups, onPeople, editing, fromCharge, onDone }: 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // The card charge this expense is (or will be) linked to: only possible when you paid.
+  // The Purchase this expense is (or will be) linked to: only possible when you paid.
   const charge = fromCharge
     ? { description: fromCharge.description, amount_cents: fromCharge.amount_cents, id: fromCharge.id }
     : editing?.transaction ?? null;
@@ -406,7 +419,7 @@ function ExpenseForm({ people, groups, onPeople, editing, fromCharge, onDone }: 
 
   return (
     <Card className="p-6 mb-6">
-      <CardTitle actions={(editing || fromCharge) && <button className={buttonGhost} onClick={onDone}>Cancel</button>}>
+      <CardTitle actions={<button className={buttonGhost} onClick={onDone}>Cancel</button>}>
         {editing ? "Edit shared expense" : fromCharge ? "Split a card charge" : "Add shared expense"}
       </CardTitle>
       {charge && (
@@ -515,7 +528,7 @@ function ExpenseForm({ people, groups, onPeople, editing, fromCharge, onDone }: 
       </div>
       {payer === "me" && !charge && (
         <p className="mt-3 text-xs text-faint">
-          Paid by card? Link it to the card charge on Reconcile so the charge counts as your share instead of the full {total ? formatMoney(total) : "amount"}.
+          Paid by card? Link it to its Purchase on Links so the Purchase counts as your share instead of the full {total ? formatMoney(total) : "amount"}.
         </p>
       )}
     </Card>
@@ -549,7 +562,7 @@ function PaymentForm({ people, initial, onSave }: {
 
   return (
     <div id="record-payment" className="mb-5 rounded-xl border border-line p-4">
-      <p className="mb-3 text-sm font-medium text-ink-soft">Record a payment</p>
+      <p className="mb-3 text-sm font-medium text-ink-soft">Record a Settlement</p>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_1fr_8rem_10rem]">
         <select value={personId ?? ""} onChange={(e) => setPersonId(e.target.value ? Number(e.target.value) : null)}
           className={field} aria-label="Person" autoFocus={initial !== null}>
@@ -569,7 +582,7 @@ function PaymentForm({ people, initial, onSave }: {
         <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note (optional), e.g. Venmo"
           aria-label="Note" className={`min-w-48 flex-1 ${field}`} />
         <button className={buttonPrimary} disabled={saving || personId === null || !cents} onClick={save}>
-          {saving ? "Saving…" : "Record payment"}
+          {saving ? "Saving…" : "Record Settlement"}
         </button>
       </div>
       {person && person.balance_cents !== 0 && (

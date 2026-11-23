@@ -42,6 +42,7 @@ export function Budgets() {
   const budgeted = rows.filter((l) => l.budget_cents != null);
   const planned = budgeted.reduce((sum, l) => sum + (l.budget_cents ?? 0), 0);
   const spentInBudgets = budgeted.reduce((sum, l) => sum + l.spent_cents, 0);
+  const overCount = budgeted.filter((l) => l.spent_cents > (l.budget_cents ?? 0)).length;
   const unplanned = rows.filter((l) => l.budget_cents == null).reduce((sum, l) => sum + Math.max(0, l.spent_cents), 0);
   const addable = (reference?.categories ?? []).filter((c) => !rows.some((l) => l.category === c));
 
@@ -49,19 +50,28 @@ export function Budgets() {
     <div>
       <PageHeader
         title="Budgeting"
-        subtitle="Plan monthly category budgets and compare them against your spending. A budget carries forward until you change it."
+        subtitle="A monthly Budget per category, compared with your spending. A Budget carries forward until you change it."
         actions={<MonthPicker month={month} onChange={setMonth} />}
       />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-        <Stat label="Planned" value={formatMoney(planned)} caption={`Across ${budgeted.length} ${budgeted.length === 1 ? "category" : "categories"}`} />
-        <Stat
-          label="Remaining"
-          value={formatMoney(planned - spentInBudgets)}
-          tone={planned - spentInBudgets < 0 ? "bad" : undefined}
-          caption={`${formatMoney(spentInBudgets)} spent in budgeted categories`}
-        />
-        <Stat label="Unplanned spending" value={formatMoney(unplanned)} caption="In categories without a budget" />
+        <Stat label="Budgeted" value={formatMoney(planned)} caption={`Across ${budgeted.length} ${budgeted.length === 1 ? "category" : "categories"}`} />
+        {/* A total left can hide a Budget that's over, so say so first. */}
+        {overCount > 0 ? (
+          <Stat
+            label="Remaining"
+            value={`${overCount} over`}
+            tone="bad"
+            caption={`${formatMoney(planned - spentInBudgets)} left overall · ${formatMoney(spentInBudgets)} spent`}
+          />
+        ) : (
+          <Stat
+            label="Remaining"
+            value={formatMoney(planned - spentInBudgets)}
+            caption={`${formatMoney(spentInBudgets)} spent in budgeted categories`}
+          />
+        )}
+        <Stat label="Spending without a Budget" value={formatMoney(unplanned)} caption="In categories with no Budget" />
       </div>
 
       <Card className="p-6">
@@ -80,7 +90,7 @@ export function Budgets() {
             </select>
           }
         >
-          Monthly budget plan
+          Budgets this month
         </CardTitle>
 
         {error && <p className="mb-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
@@ -90,7 +100,7 @@ export function Budgets() {
             <thead>
               <tr className="text-left text-muted bg-surface-muted">
                 <th className="py-3 px-4 font-medium rounded-l-lg">Category</th>
-                <th className="py-3 px-4 font-medium">Planned</th>
+                <th className="py-3 px-4 font-medium">Budget</th>
                 <th className="py-3 px-4 font-medium">Spent</th>
                 <th className="py-3 px-4 font-medium rounded-r-lg">Remaining</th>
               </tr>
@@ -110,13 +120,22 @@ export function Budgets() {
         </div>
 
         <div className="mt-4 border-t border-line pt-4 text-sm text-muted">
-          Total planned: <span className="font-semibold text-ink tabular-nums">{formatMoney(planned)}</span>
+          Total budgeted: <span className="font-semibold text-ink tabular-nums">{formatMoney(planned)}</span>
           <span className="ml-3 text-xs text-faint">Changes save as you go. Empty a budget to remove it from this month on.</span>
         </div>
       </Card>
     </div>
   );
 }
+
+/** From this share of a Budget spent, the bar warns that it's nearly used up. */
+const NEAR = 0.9;
+const BUDGET_BAR = { fine: "bg-muted", near: "bg-amber-500", over: "bg-red-600 dark:bg-red-500" };
+const BUDGET_TEXT = {
+  fine: "text-ink-soft",
+  near: "text-amber-700 dark:text-amber-400",
+  over: "text-red-600 dark:text-red-400",
+};
 
 function BudgetRow({ line, saved, onSave }: {
   line: BudgetLine;
@@ -125,6 +144,8 @@ function BudgetRow({ line, saved, onSave }: {
 }) {
   const remaining = line.budget_cents == null ? null : line.budget_cents - line.spent_cents;
   const share = line.budget_cents ? Math.max(0, line.spent_cents) / line.budget_cents : 0;
+  // How the bar reads: fine, close to the Budget (90%+), or over it.
+  const state = share > 1 ? "over" : share >= NEAR ? "near" : "fine";
   return (
     <tr className="border-b border-line-soft last:border-0">
       <td className="py-3 px-4">
@@ -142,14 +163,11 @@ function BudgetRow({ line, saved, onSave }: {
           <span className="text-faint">No budget</span>
         ) : (
           <>
-            <span className={`tabular-nums ${remaining < 0 ? "text-red-600 dark:text-red-400" : "text-ink-soft"}`}>
-              {remaining < 0 ? `${formatMoney(-remaining)} over` : formatMoney(remaining)}
+            <span className={`tabular-nums ${BUDGET_TEXT[state]}`}>
+              {remaining < 0 ? `${formatMoney(-remaining)} over` : `${formatMoney(remaining)} left`}
             </span>
             <div className="mt-1.5 h-1.5 rounded-full bg-surface-muted overflow-hidden">
-              <div
-                className="h-full rounded-full"
-                style={{ width: `${Math.min(share, 1) * 100}%`, background: share > 1 ? "#dc2626" : categoryColor(line.category) }}
-              />
+              <div className={`h-full rounded-full ${BUDGET_BAR[state]}`} style={{ width: `${Math.min(share, 1) * 100}%` }} />
             </div>
           </>
         )}
@@ -174,7 +192,7 @@ function AmountInput({ initial, saved, onCommit }: {
       <input
         value={text}
         inputMode="decimal"
-        aria-label="Planned amount"
+        aria-label="Budget"
         aria-invalid={parsed === undefined}
         placeholder="0"
         onChange={(e) => setText(e.target.value)}

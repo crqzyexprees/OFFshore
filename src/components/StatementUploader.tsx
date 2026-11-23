@@ -2,6 +2,14 @@ import { useRef, useState } from "react";
 import { FileText, Upload } from "lucide-react";
 import { db, Account, ApiError, ImportProblem, ImportResult } from "../lib/db";
 import { bankName, formatMoney, useReference } from "../lib/reference";
+import { formatRange } from "../lib/coverage";
+
+/** Scrolls to a Statement's row and briefly highlights it. */
+const showStatement = (id: number) => {
+  const row = document.getElementById(`statement-${id}`);
+  row?.scrollIntoView({ behavior: "smooth", block: "center" });
+  row?.animate([{ backgroundColor: "rgb(245 158 11 / 0.25)" }, { backgroundColor: "transparent" }], { duration: 1800 });
+};
 
 interface UploaderProps {
   accounts: Account[];
@@ -215,11 +223,23 @@ export function StatementUploader({ accounts, onImported }: UploaderProps) {
               </ul>
             </div>
           )}
+          {result.overlaps.map((o) => (
+            <div key={o.statement_id} className="text-amber-800 dark:text-amber-300">
+              <p>
+                <span className="font-medium">Overlap:</span> this overlaps {o.file_name ?? "the statement"} for{" "}
+                {formatRange(o.period_start, o.period_end)}, so transactions on{" "}
+                {formatRange(o.overlap_start, o.overlap_end)} may be counted twice. Delete one of them.{" "}
+                <button onClick={() => showStatement(o.statement_id)} className="font-medium underline underline-offset-4">
+                  Show it
+                </button>
+              </p>
+            </div>
+          ))}
           {result.unmatched_links.length > 0 && (
             <div className="text-amber-800 dark:text-amber-300">
               <p className="font-medium">
                 {result.unmatched_links.length} shared expense{result.unmatched_links.length === 1 ? "" : "s"} lost{" "}
-                {result.unmatched_links.length === 1 ? "its" : "their"} card charge and wait on Reconcile again:
+                {result.unmatched_links.length === 1 ? "its" : "their"} Purchase and {result.unmatched_links.length === 1 ? "is" : "are"} unlinked again:
               </p>
               <ul className="list-disc pl-5">
                 {result.unmatched_links.map((l) => (

@@ -7,7 +7,7 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const DAY = 24 * 60 * 60 * 1000;
 const daysApart = (a: string, b: string) => Math.abs(new Date(a).getTime() - new Date(b).getTime()) / DAY;
 
-export function Reconcile({ onImportSplitwise }: { onImportSplitwise: () => void }) {
+export function Links({ onImportSplitwise }: { onImportSplitwise: () => void }) {
   const [suggestions, setSuggestions] = useState<LinkSuggestion[]>([]);
   const [waiting, setWaiting] = useState<SharedExpense[] | null>(null);
   const [linked, setLinked] = useState<SharedExpense[]>([]);
@@ -60,13 +60,13 @@ export function Reconcile({ onImportSplitwise }: { onImportSplitwise: () => void
   return (
     <div>
       <PageHeader
-        title="Reconcile"
-        subtitle="Link shared expenses you paid to the card charge that paid them, so the charge counts as your share."
+        title="Links"
+        subtitle="Link each shared expense you paid to the Purchase that paid for it, so that Purchase counts as only your share."
       />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-        <Stat label="Not counted yet" value={waiting?.length ?? "—"} caption="Shared expenses you paid, not linked" />
-        <Stat label="Suggested matches" value={suggestions.length} caption="Card charges that look like them" />
+        <Stat label="Unlinked" value={waiting?.length ?? "—"} caption="Shared expenses you paid, not counted yet" />
+        <Stat label="Suggested matches" value={suggestions.length} caption="Purchases that look like them" />
         <Stat label="Linked" value={linked.length} caption="Counting as your share" />
       </div>
 
@@ -106,7 +106,7 @@ export function Reconcile({ onImportSplitwise }: { onImportSplitwise: () => void
                   <div className="min-w-0 flex-1">
                     <p className="font-medium text-ink">{s.transaction.description}</p>
                     <p className="text-sm text-muted">
-                      Card {formatMoney(s.transaction.amount_cents)} on {s.transaction.date} ↔ {s.expense.description}{" "}
+                      Purchase {formatMoney(s.transaction.amount_cents)} on {s.transaction.date} ↔ {s.expense.description}{" "}
                       {formatMoney(s.expense.total_cents)} on {s.expense.date}
                     </p>
                   </div>
@@ -122,7 +122,7 @@ export function Reconcile({ onImportSplitwise }: { onImportSplitwise: () => void
         <Card className="p-6 mb-6">
           <CardTitle>No match found</CardTitle>
           <p className="mb-3 text-sm text-muted">
-            Pick the card charge yourself, or say it was paid outside your tracked accounts (cash, or a card you don't import).
+            Pick the Purchase yourself, or mark it paid outside your accounts (cash, or a card you don't import).
           </p>
           <ul className="space-y-2">
             {unmatched.map((e) => (
@@ -145,7 +145,7 @@ export function Reconcile({ onImportSplitwise }: { onImportSplitwise: () => void
                 <div className="min-w-0 flex-1">
                   <p className="font-medium text-ink">{e.transaction!.description}</p>
                   <p className="text-sm text-muted">
-                    {e.description} · Card {formatMoney(e.transaction!.amount_cents)} · Your share {formatMoney(e.your_share_cents)}
+                    {e.description} · Purchase {formatMoney(e.transaction!.amount_cents)} · Your share {formatMoney(e.your_share_cents)}
                   </p>
                 </div>
                 <button className={buttonGhost} disabled={busy} onClick={() => act(() => db.linkShared(e.id, null))}>Unlink</button>
@@ -184,8 +184,8 @@ function ManualLink({ expense, purchases, busy, onLink, onStandalone }: {
           {expense.date} · {formatMoney(expense.total_cents)} · Your share {formatMoney(expense.your_share_cents)}
         </p>
       </div>
-      <select value={choice} onChange={(e) => setChoice(e.target.value)} className={`max-w-xs ${field}`} aria-label="Card charge">
-        <option value="">{nearby.length ? "Choose the card charge…" : "No card charges nearby"}</option>
+      <select value={choice} onChange={(e) => setChoice(e.target.value)} className={`max-w-xs ${field}`} aria-label="Purchase">
+        <option value="">{nearby.length ? "Choose the Purchase…" : "No Purchases nearby"}</option>
         {nearby.map((t) => (
           <option key={t.id} value={t.id}>
             {t.date} · {t.description} · {formatMoney(t.amount_cents)}
