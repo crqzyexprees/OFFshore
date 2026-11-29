@@ -231,3 +231,13 @@ def test_spreadsheet_copy_is_readable(client, tmp_path, monkeypatch):
         assert read("spending.csv")[1:] == [["2025-12-10", "Other", "90.00", "OLIVE GARDEN"],
                                             ["2025-12-11", "Entertainment", "25.00", "Concert"]]
         assert read("people.csv")[1] == ["Alex", "", "-25.00", ""]
+
+
+def test_cash_purchases_round_trip(client):
+    body = {"date": "2025-12-03", "description": "Farmers market", "category": "Groceries", "amount_cents": 1800}
+    cash = client.post("/api/cash", json=body).json()["id"]
+    assert client.get("/api/cash", params={"month": "2025-12"}).json()[0]["description"] == "Farmers market"
+    assert client.get("/api/spending/2025-12").json()["categories"] == [{"category": "Groceries", "cents": 1800}]
+    assert client.put(f"/api/cash/{cash}", json={**body, "amount_cents": -5}).status_code == 400
+    assert client.delete(f"/api/cash/{cash}").status_code == 200
+    assert client.delete(f"/api/cash/{cash}").status_code == 404

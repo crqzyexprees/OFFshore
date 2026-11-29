@@ -114,6 +114,15 @@ export interface Statement {
   linked_shared: number;
 }
 
+/** Spending on no Statement, entered by hand (GLOSSARY.md). */
+export interface CashPurchase {
+  id: number;
+  date: string;
+  description: string;
+  category: string;
+  amount_cents: number;
+}
+
 /** What the user enters about a Person. */
 export interface PersonDetails {
   name: string;
@@ -285,6 +294,12 @@ export const db = {
     request<{ ok: true; unlinked_shared: { id: number; date: string; description: string }[] }>(`/api/statements/${id}`, { method: "DELETE" }),
 
   getSpending: (month: string) => request<Spending>(`/api/spending/${month}`),
+  getCashPurchases: (month: string) => request<CashPurchase[]>(`/api/cash?month=${month}`),
+  addCashPurchase: (p: Omit<CashPurchase, "id">) =>
+    request<{ id: number }>("/api/cash", { method: "POST", body: JSON.stringify(p) }),
+  updateCashPurchase: (id: number, p: Omit<CashPurchase, "id">) =>
+    request<{ ok: true }>(`/api/cash/${id}`, { method: "PUT", body: JSON.stringify(p) }),
+  deleteCashPurchase: (id: number) => request<{ ok: true }>(`/api/cash/${id}`, { method: "DELETE" }),
 
   getPeople: () => request<Person[]>("/api/people"),
   addPerson: (person: PersonDetails) =>

@@ -61,11 +61,15 @@ Cash back or another reward the card issuer credits to a credit card Account. No
 _Avoid_: Cash back, rewards redemption, statement credit
 
 **Withdrawal**:
-Cash taken out of an Account at an ATM. Not Spending; shown as its own total.
+Cash taken out of an Account at an ATM. Not Spending; shown as its own total. What the cash buys is recorded as Cash Purchases.
 _Avoid_: ATM/Cash, cash advance
 
+**Cash Purchase**:
+Money the user spent that appears on no Statement, such as cash at a market, entered by hand with a date, description, Category and amount. It counts as Spending in its Category, like a Purchase.
+_Avoid_: Manual expense, manual transaction, cash expense
+
 **Spending**:
-Purchases minus Refunds, per Category, grouped by the calendar month of each Transaction's date, plus the user's Share of Shared Expenses others paid; a Linked Purchase counts as the user's Share. It can be negative when Refunds exceed Purchases.
+Purchases and Cash Purchases minus Refunds, per Category, grouped by the calendar month of each one's date, plus the user's Share of Shared Expenses others paid; a Linked Purchase counts as the user's Share. It can be negative when Refunds exceed Purchases.
 _Avoid_: Expenses, outflow, total
 
 ### Categorisation

@@ -168,6 +168,63 @@ def spending(conn: sqlite3.Connection, month: str) -> Spending:
     return Spending({r["category"]: r["cents"] for r in rows}, withdrawn)
 
 
+# ── Cash Purchases ──────────────────────────────────────────────────────────
+
+@dataclass(frozen=True)
+class NewCashPurchase:
+    date: str  # YYYY-MM-DD
+    description: str
+    category: str
+    amount_cents: int
+
+
+def _check_cash(p: NewCashPurchase) -> tuple:
+    try:
+        date.fromisoformat(p.date)
+    except ValueError:
+        raise LedgerError("Enter the date it was spent.") from None
+    if not p.description.strip():
+        raise LedgerError("Say what it was for.")
+    if p.category not in CATEGORIES:
+        raise LedgerError(f"Unknown Category: {p.category}")
+    if p.amount_cents <= 0:
+        raise LedgerError("Enter an amount above zero.")
+    return (p.date, p.description.strip(), p.category, p.amount_cents)
+
+
+def cash_purchases(conn: sqlite3.Connection, month: str | None = None) -> list[dict]:
+    """Cash Purchases, newest first; only one calendar month's with `month`."""
+    where, params = ("WHERE strftime('%Y-%m', date) = ?", (month,)) if month else ("", ())
+    rows = conn.execute(
+        f"SELECT id, date, description, category, amount_cents FROM cash_purchases {where} ORDER BY date DESC, id DESC",
+        params,
+    )
+    return [dict(r) for r in rows]
+
+
+def add_cash_purchase(conn: sqlite3.Connection, p: NewCashPurchase) -> int:
+    with unit_of_work(conn):
+        return conn.execute(
+            "INSERT INTO cash_purchases (date, description, category, amount_cents) VALUES (?, ?, ?, ?)",
+            _check_cash(p),
+        ).lastrowid
+
+
+def update_cash_purchase(conn: sqlite3.Connection, cash_id: int, p: NewCashPurchase) -> None:
+    with unit_of_work(conn):
+        if conn.execute(
+            "UPDATE cash_purchases SET date = ?, description = ?, category = ?, amount_cents = ? WHERE id = ?",
+            (*_check_cash(p), cash_id),
+        ).rowcount == 0:
+            raise NotFound("Cash Purchase not found")
+
+
+def delete_cash_purchase(conn: sqlite3.Connection, cash_id: int) -> None:
+    with unit_of_work(conn):
+        if conn.execute("DELETE FROM cash_purchases WHERE id = ?", (cash_id,)).rowcount == 0:
+            raise NotFound("Cash Purchase not found")
+
+
 # ── Budgets ─────────────────────────────────────────────────────────────────
 
 _MONTH = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")

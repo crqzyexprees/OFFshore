@@ -3,7 +3,7 @@ import sqlite3
 from backend.config import APP_DATA, DB_PATH, move_finance_data
 from backend.vocabulary import ACCOUNT_KINDS, CATEGORIZED_KINDS, FALLBACK_CATEGORY, KINDS, sql_list
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 _KIND_CHECK = sql_list(KINDS)
 
@@ -70,6 +70,17 @@ def init_db(conn: sqlite3.Connection) -> None:
             amount_cents  INTEGER CHECK(amount_cents > 0),
             PRIMARY KEY (category, from_month)
         );
+
+        -- Cash Purchases (v6): Spending on no Statement, entered by hand.
+        CREATE TABLE IF NOT EXISTS cash_purchases (
+            id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            date          TEXT NOT NULL CHECK(date GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]'),
+            description   TEXT NOT NULL CHECK(trim(description) != ''),
+            category      TEXT NOT NULL,
+            amount_cents  INTEGER NOT NULL CHECK(amount_cents > 0),
+            created_at    TEXT DEFAULT (datetime('now'))
+        );
+        CREATE INDEX IF NOT EXISTS ix_cash_purchases_date ON cash_purchases(date);
 
         -- Sharing (v4): docs/adr/0007.
         CREATE TABLE IF NOT EXISTS people (
@@ -153,21 +164,24 @@ def init_db(conn: sqlite3.Connection) -> None:
         -- The one definition of what counts as Spending (docs/adr/0007): every
         -- Purchase and Refund, except that a Linked Purchase counts as the
         -- user's Share; plus the user's Share of Shared Expenses someone else
-        -- paid or that were paid outside the tracked Accounts.
+        -- paid or that were paid outside the tracked Accounts; plus Cash Purchases.
         DROP VIEW IF EXISTS spending_items;
         CREATE VIEW spending_items AS
         SELECT t.date, t.effective_category AS category,
                CASE WHEN e.id IS NOT NULL THEN e.your_share_cents
                     WHEN t.effective_kind = 'purchase' THEN t.amount_cents
                     ELSE -t.amount_cents END AS cents,
-               t.id AS transaction_id, e.id AS expense_id
+               t.id AS transaction_id, e.id AS expense_id, NULL AS cash_id
         FROM transaction_view t
         LEFT JOIN shared_expenses e ON e.transaction_id = t.id AND t.effective_kind = 'purchase'
         WHERE t.effective_kind IN ({sql_list(CATEGORIZED_KINDS)})
         UNION ALL
-        SELECT e.date, e.category, e.your_share_cents, NULL, e.id
+        SELECT e.date, e.category, e.your_share_cents, NULL, e.id, NULL
         FROM shared_expenses e
-        WHERE e.transaction_id IS NULL AND (e.paid_by IS NOT NULL OR e.standalone = 1);
+        WHERE e.transaction_id IS NULL AND (e.paid_by IS NOT NULL OR e.standalone = 1)
+        UNION ALL
+        SELECT c.date, c.category, c.amount_cents, NULL, NULL, c.id
+        FROM cash_purchases c;
 
         """
     )

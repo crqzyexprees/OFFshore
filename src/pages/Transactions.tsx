@@ -6,6 +6,7 @@ import { formatMoney, hasCategory, kindName, useReference } from "../lib/referen
 import { monthLabel, thisMonth } from "../lib/month";
 import { MonthPicker } from "../components/MonthPicker";
 import { CategoryBreakdown } from "../components/CategoryBreakdown";
+import { CashPurchases } from "../components/CashPurchases";
 import { Card, CardTitle, EmptyState, PageHeader, Stat, field } from "../components/ui";
 
 type Editing = { id: number; field: "kind" | "category" } | null;
@@ -330,6 +331,10 @@ export function Transactions({ accounts, onImport, onSplit, onShared }: {
           {shown.length} transaction{shown.length === 1 ? "" : "s"}
         </p>
       )}
+
+      <div className="mt-6">
+        <CashPurchases month={month} onChange={() => db.getSpending(month).then(setSpending, () => setSpending(null))} />
+      </div>
     </div>
   );
 }

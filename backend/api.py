@@ -259,6 +259,35 @@ def put_budget(month: str, body: BudgetIn):
     return {"ok": True}
 
 
+class CashPurchaseIn(BaseModel):
+    date: str
+    description: str
+    category: str
+    amount_cents: int
+
+
+@app.get("/api/cash")
+def get_cash_purchases(month: Optional[str] = None):
+    return _sharing(lambda c: ledger.cash_purchases(c, month))
+
+
+@app.post("/api/cash")
+def add_cash_purchase(body: CashPurchaseIn):
+    return {"id": _sharing(lambda c: ledger.add_cash_purchase(c, ledger.NewCashPurchase(**body.model_dump())))}
+
+
+@app.put("/api/cash/{cash_id}")
+def update_cash_purchase(cash_id: int, body: CashPurchaseIn):
+    _sharing(lambda c: ledger.update_cash_purchase(c, cash_id, ledger.NewCashPurchase(**body.model_dump())))
+    return {"ok": True}
+
+
+@app.delete("/api/cash/{cash_id}")
+def delete_cash_purchase(cash_id: int):
+    _sharing(lambda c: ledger.delete_cash_purchase(c, cash_id))
+    return {"ok": True}
+
+
 @app.post("/api/transactions/{tx_id}/override")
 def set_override(tx_id: int, body: OverrideIn):
     with closing(get_connection()) as conn:

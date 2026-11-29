@@ -47,12 +47,17 @@ def tables(conn: sqlite3.Connection) -> dict[str, list[list]]:
             [r["date"], r["category"], dollars(r["cents"]), r["source"]]
             for r in conn.execute(
                 """SELECT i.date, i.category, i.cents,
-                          COALESCE(t.description, e.description) AS source
+                          COALESCE(t.description, e.description, c.description) AS source
                    FROM spending_items i
                    LEFT JOIN transactions t ON t.id = i.transaction_id
                    LEFT JOIN shared_expenses e ON e.id = i.expense_id
+                   LEFT JOIN cash_purchases c ON c.id = i.cash_id
                    ORDER BY i.date"""
             )
+        ],
+        "cash_purchases.csv": [["Date", "Description", "Category", "Amount"]] + [
+            [c["date"], c["description"], c["category"], dollars(c["amount_cents"])]
+            for c in reversed(ledger.cash_purchases(conn))
         ],
         "shared_expenses.csv": [["Date", "Description", "Category", "Total", "Your share", "Paid by",
                                  "Others' shares", "Group", "Card charge", "Counts as spending"]] + [
