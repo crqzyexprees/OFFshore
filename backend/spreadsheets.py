@@ -69,8 +69,8 @@ def tables(conn: sqlite3.Connection) -> dict[str, list[list]]:
              dollars(s["cents"]), s["note"] or ""]
             for s in reversed(sharing.settlements(conn))
         ],
-        "people.csv": [["Name", "Note", "Owes you (negative: you owe them)"]] + [
-            [p["name"], p["note"] or "", dollars(p["balance_cents"])] for p in sharing.people(conn)
+        "people.csv": [["Name", "Note", "Owes you (negative: you owe them)", "Email"]] + [
+            [p["name"], p["note"] or "", dollars(p["balance_cents"]), p["email"] or ""] for p in sharing.people(conn)
         ],
         "groups.csv": [["Group", "Members"]] + [
             [g["name"], "; ".join(m["name"] for m in g["members"])] for g in sharing.groups(conn)

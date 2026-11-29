@@ -82,6 +82,7 @@ class BackupIn(BaseModel):
 class PersonIn(BaseModel):
     name: str = Field(min_length=1)
     note: Optional[str] = None
+    email: Optional[str] = None
 
 
 class GroupIn(BaseModel):
@@ -356,7 +357,13 @@ def get_people():
 
 @app.post("/api/people")
 def add_person(body: PersonIn):
-    return {"id": _sharing(lambda c: sharing.add_person(c, body.name, body.note))}
+    return {"id": _sharing(lambda c: sharing.add_person(c, body.name, body.note, body.email))}
+
+
+@app.put("/api/people/{person_id}")
+def update_person(person_id: int, body: PersonIn):
+    _sharing(lambda c: sharing.update_person(c, person_id, body.name, body.note, body.email))
+    return {"ok": True}
 
 
 @app.delete("/api/people/{person_id}")

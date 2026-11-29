@@ -114,10 +114,18 @@ export interface Statement {
   linked_shared: number;
 }
 
+/** What the user enters about a Person. */
+export interface PersonDetails {
+  name: string;
+  note: string | null;
+  email: string | null;
+}
+
 export interface Person {
   id: number;
   name: string;
   note: string | null;
+  email: string | null;
   /** Positive: they owe you. Negative: you owe them. */
   balance_cents: number;
 }
@@ -279,8 +287,10 @@ export const db = {
   getSpending: (month: string) => request<Spending>(`/api/spending/${month}`),
 
   getPeople: () => request<Person[]>("/api/people"),
-  addPerson: (name: string, note?: string) =>
-    request<{ id: number }>("/api/people", { method: "POST", body: JSON.stringify({ name, note: note || null }) }),
+  addPerson: (person: PersonDetails) =>
+    request<{ id: number }>("/api/people", { method: "POST", body: JSON.stringify(person) }),
+  updatePerson: (id: number, person: PersonDetails) =>
+    request<{ ok: true }>(`/api/people/${id}`, { method: "PUT", body: JSON.stringify(person) }),
   deletePerson: (id: number) => request<{ ok: true }>(`/api/people/${id}`, { method: "DELETE" }),
   /** Records the Settlement that brings this Person's Balance to zero. */
   settleUp: (id: number, date: string) =>

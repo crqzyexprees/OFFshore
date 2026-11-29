@@ -210,3 +210,26 @@ def test_a_partial_payment_reduces_the_balance(conn, friends):
     assert sharing.balances(conn) == {alex: 2000, priya: 3000}
     with pytest.raises(LedgerError, match="Person not found"):
         sharing.add_settlement(conn, date="2026-11-04", person_id=999, cents=1000, direction="from_them")
+
+
+def test_people_can_have_an_email_and_be_edited(conn, friends):
+    alex, _ = friends
+    sharing.update_person(conn, alex, "Alex K", "housemate", " alex@example.com ")
+    [a] = [p for p in sharing.people(conn) if p["id"] == alex]
+    assert (a["name"], a["note"], a["email"]) == ("Alex K", "housemate", "alex@example.com")
+    with pytest.raises(LedgerError, match="isn't an email address"):
+        sharing.add_person(conn, "Sam", email="sam at home")
+    with pytest.raises(LedgerError, match="already in People"):
+        sharing.update_person(conn, alex, "priya", None, None)
+
+
+def test_a_v4_database_gains_the_email_column():
+    import sqlite3
+    from backend.db import init_db
+    old = sqlite3.connect(":memory:")
+    old.row_factory = sqlite3.Row
+    old.executescript("""CREATE TABLE people (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, note TEXT,
+                         created_at TEXT); INSERT INTO people (name) VALUES ('Alex'); PRAGMA user_version = 4;""")
+    init_db(old)
+    assert [p["email"] for p in sharing.people(old)] == [None]
+    assert old.execute("PRAGMA user_version").fetchone()[0] >= 5

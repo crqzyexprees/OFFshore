@@ -33,4 +33,7 @@ export const shell = {
   getSafeMode: () => invoke<boolean>("get_safe_mode"),
   setSafeMode: (enabled: boolean) => invoke<void>("set_safe_mode", { enabled }),
   restart: () => invoke<void>("restart_app"),
+  /** Opens an email draft (`mailto:`) or a saved file in the desktop's default app. */
+  openOutside: (target: string) =>
+    inTauri ? invoke<void>("open_outside", { target }) : Promise.resolve(void window.open(target, "_blank")),
 };

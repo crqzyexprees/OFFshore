@@ -2,6 +2,7 @@
 
 mod backend;
 mod graphics;
+mod outside;
 mod settings;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -46,6 +47,12 @@ fn set_safe_mode(enabled: bool) -> Result<(), String> {
     settings.save().map_err(|e| e.to_string())
 }
 
+/// Opens an email draft (`mailto:`) or a saved file in the desktop's default app.
+#[tauri::command]
+fn open_outside(target: String) -> Result<(), String> {
+    outside::open(&target)
+}
+
 #[tauri::command]
 fn restart_app(app: AppHandle) {
     restart(&app)
@@ -69,7 +76,8 @@ fn main() {
             ui_ready,
             get_safe_mode,
             set_safe_mode,
-            restart_app
+            restart_app,
+            open_outside
         ])
         .setup(move |app| {
             app.manage(Backend::spawn(app.handle()));

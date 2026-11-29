@@ -161,7 +161,8 @@ git push origin main v0.2.0
 | POST | `/api/spreadsheets` | Save a Spreadsheet copy (a zip of CSV files) beside the Backups |
 | GET | `/api/statements` | List Statements, with how many of their charges pay for shared expenses |
 | DELETE | `/api/statements/{id}` | Remove a Statement; returns the shared expenses it unlinks |
-| GET, POST | `/api/people` | People with their Balances; add one (`name`, `note`) |
+| GET, POST | `/api/people` | People with their Balances; add one (`name`, `note`, `email`) |
+| PUT, DELETE | `/api/people/{id}` | Edit or remove a Person |
 | POST | `/api/people/{id}/settle` | Record the Settlement that brings a Balance to zero |
 | GET, POST | `/api/groups` | Groups with their members; add one (`name`, `member_ids`) |
 | GET, POST | `/api/shared` | Shared expenses (`?month=`); add one (`paid_by` null when you paid, `shares`, optional `transaction_id`) |

@@ -3,7 +3,7 @@ import sqlite3
 from backend.config import APP_DATA, DB_PATH, move_finance_data
 from backend.vocabulary import ACCOUNT_KINDS, CATEGORIZED_KINDS, FALLBACK_CATEGORY, KINDS, sql_list
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 _KIND_CHECK = sql_list(KINDS)
 
@@ -76,6 +76,7 @@ def init_db(conn: sqlite3.Connection) -> None:
             id          INTEGER PRIMARY KEY AUTOINCREMENT,
             name        TEXT NOT NULL UNIQUE COLLATE NOCASE CHECK(trim(name) != ''),
             note        TEXT,
+            email       TEXT,  -- v5
             created_at  TEXT DEFAULT (datetime('now'))
         );
 
@@ -168,11 +169,18 @@ def init_db(conn: sqlite3.Connection) -> None:
         FROM shared_expenses e
         WHERE e.transaction_id IS NULL AND (e.paid_by IS NOT NULL OR e.standalone = 1);
 
-        PRAGMA user_version = {SCHEMA_VERSION};
         """
     )
+    _add_missing_column(conn, "people", "email", "TEXT")  # v5
+    conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     conn.execute("PRAGMA journal_mode = WAL")
     conn.commit()
+
+
+def _add_missing_column(conn: sqlite3.Connection, table: str, column: str, definition: str) -> None:
+    """Adds a column a newer schema version introduced to a database made before it."""
+    if column not in {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
 
 
 def _set_aside_v1_tables(conn: sqlite3.Connection) -> None:

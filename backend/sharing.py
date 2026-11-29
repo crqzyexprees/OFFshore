@@ -56,14 +56,30 @@ def _check_date(text: str) -> None:
 def people(conn: sqlite3.Connection) -> list[dict]:
     """Everyone, with their Balance (positive: they owe the user)."""
     owed = balances(conn)
-    rows = conn.execute("SELECT id, name, note FROM people ORDER BY name COLLATE NOCASE")
+    rows = conn.execute("SELECT id, name, note, email FROM people ORDER BY name COLLATE NOCASE")
     return [{**dict(r), "balance_cents": owed.get(r["id"], 0)} for r in rows]
 
 
-def add_person(conn: sqlite3.Connection, name: str, note: str | None = None) -> int:
+def _email(email: str | None) -> str | None:
+    email = (email or "").strip()
+    if email and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        raise LedgerError(f"“{email}” isn't an email address.")
+    return email or None
+
+
+def add_person(conn: sqlite3.Connection, name: str, note: str | None = None, email: str | None = None) -> int:
     if not name.strip():
         raise LedgerError("Enter a name.")
-    return _write(conn, "INSERT INTO people (name, note) VALUES (?, ?)", (name.strip(), note or None)).lastrowid
+    return _write(conn, "INSERT INTO people (name, note, email) VALUES (?, ?, ?)",
+                  (name.strip(), note or None, _email(email))).lastrowid
+
+
+def update_person(conn: sqlite3.Connection, person_id: int, name: str, note: str | None, email: str | None) -> None:
+    if not name.strip():
+        raise LedgerError("Enter a name.")
+    if _write(conn, "UPDATE people SET name = ?, note = ?, email = ? WHERE id = ?",
+              (name.strip(), note or None, _email(email), person_id)).rowcount == 0:
+        raise NotFound("Person not found")
 
 
 def person_named(conn: sqlite3.Connection, name: str, note: str | None = None) -> int:

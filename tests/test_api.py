@@ -230,4 +230,4 @@ def test_spreadsheet_copy_is_readable(client, tmp_path, monkeypatch):
         assert read("transactions.csv")[1][2:5] == ["OLIVE GARDEN", "90.00", "out"]
         assert read("spending.csv")[1:] == [["2025-12-10", "Other", "90.00", "OLIVE GARDEN"],
                                             ["2025-12-11", "Entertainment", "25.00", "Concert"]]
-        assert read("people.csv")[1] == ["Alex", "", "-25.00"]
+        assert read("people.csv")[1] == ["Alex", "", "-25.00", ""]
