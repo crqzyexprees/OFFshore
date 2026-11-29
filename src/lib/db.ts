@@ -25,6 +25,15 @@ export type ImportProblem = { message: string } & (
   | { problem: "no_transactions"; rejected: Rejected }
 );
 
+/** Sent when the backend answers that SplitLens is locked. */
+export const LOCKED_EVENT = "splitlens:locked";
+
+export interface LockStatus {
+  set: boolean;
+  locked: boolean;
+  min_password: number;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const { url, token } = await connectBackend();
   // FormData bodies must let the browser set their own multipart Content-Type.
@@ -35,6 +44,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: { ...jsonHeaders, ...init?.headers },
   });
+  if (res.status === 423) window.dispatchEvent(new Event(LOCKED_EVENT));
   if (!res.ok) {
     const detail = (await res.json().catch(() => ({}))).detail;
     if (detail && typeof detail === "object" && !Array.isArray(detail)) {
@@ -426,6 +436,16 @@ export const db = {
     if (review) form.append("review", JSON.stringify(review));
     return request<ImportResult>("/api/import", { method: "POST", body: form });
   },
+
+  getLock: () => request<LockStatus>("/api/lock"),
+  unlock: (password: string) =>
+    request<LockStatus>("/api/lock/unlock", { method: "POST", body: JSON.stringify({ password }) }),
+  lockNow: () => request<LockStatus>("/api/lock", { method: "POST" }),
+  /** Sets the App lock's password, or changes it (`current` is then required). */
+  setLockPassword: (next: string, current: string | null) =>
+    request<LockStatus>("/api/lock", { method: "PUT", body: JSON.stringify({ new: next, current }) }),
+  removeLock: (password: string) =>
+    request<LockStatus>("/api/lock/remove", { method: "POST", body: JSON.stringify({ password }) }),
 
   getBackupLocation: () => request<{ directory: string; min_password: number }>("/api/backups"),
 

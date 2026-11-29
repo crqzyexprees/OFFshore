@@ -13,8 +13,8 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from backend import backup, ledger, prediction, report, sharing, splitwise, spreadsheets
-from backend.config import BACKUP_DIR, MODEL_DIR, SAFETY_DIR
+from backend import backup, ledger, lock, prediction, report, sharing, splitwise, spreadsheets
+from backend.config import BACKUP_DIR, LOCK_PATH, MODEL_DIR, SAFETY_DIR
 from backend.db import get_connection, init_db
 from backend.statement_import import (
     BANKS, ImportProblem, Review, import_statement, is_export, preview_statement, read_export, read_pdf,
@@ -40,6 +40,17 @@ def _corrections() -> list[tuple[str, str]]:
 
 
 app = FastAPI(title="SplitLens API", lifespan=lifespan)
+app_lock = lock.AppLock(LOCK_PATH)
+_OPEN_WHEN_LOCKED = {"/api/lock", "/api/lock/unlock"}
+
+
+# Added before the token check, so it runs after it: only the UI learns it's locked.
+@app.middleware("http")
+async def require_unlocked(request: Request, call_next):
+    if app_lock.locked and request.url.path not in _OPEN_WHEN_LOCKED and request.method != "OPTIONS":
+        return JSONResponse({"detail": "SplitLens is locked."}, status_code=423)
+    return await call_next(request)
+
 
 # Set by `python -m backend --sidecar`: the Tauri shell launches the backend on a
 # random port and hands this per-launch token to the UI. In browser dev mode
@@ -545,6 +556,49 @@ def add_settlement(body: SettlementIn):
 def delete_settlement(settlement_id: int):
     _sharing(lambda c: sharing.delete_settlement(c, settlement_id))
     return {"ok": True}
+
+
+class UnlockIn(BaseModel):
+    password: str
+
+
+class PasswordIn(BaseModel):
+    new: str
+    current: Optional[str] = None
+
+
+def _locking(action):
+    try:
+        action()
+    except lock.LockError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    return lock_status()
+
+
+@app.get("/api/lock")
+def lock_status():
+    return {"set": app_lock.is_set(), "locked": app_lock.locked, "min_password": lock.MIN_PASSWORD}
+
+
+@app.post("/api/lock/unlock")
+def unlock(body: UnlockIn):
+    return _locking(lambda: app_lock.unlock(body.password))
+
+
+@app.post("/api/lock")
+def lock_now():
+    return _locking(app_lock.lock)
+
+
+@app.put("/api/lock")
+def set_lock_password(body: PasswordIn):
+    """Sets the App lock's password, or changes it (with the current one)."""
+    return _locking(lambda: app_lock.set_password(body.new, body.current))
+
+
+@app.post("/api/lock/remove")
+def remove_lock(body: UnlockIn):
+    return _locking(lambda: app_lock.remove(body.password))
 
 
 @app.get("/api/links")

@@ -144,6 +144,10 @@ _Avoid_: Export, snapshot, save
 All the user's data as readable spreadsheets, for looking at or for other tools. Unlike a Backup it can't be restored.
 _Avoid_: Export (that's a bank's file), report, dump
 
+**App lock**:
+An optional password SplitLens asks for when it starts, or after Lock now. It keeps others using the computer out of the app; it doesn't encrypt the data, and it's kept apart from the database, so restoring a Backup doesn't change it.
+_Avoid_: Encryption, login, account password
+
 **Monthly report**:
 One month's Spending, Budgets and Balances, with everything that counted as Spending, as a PDF to read or print, or as a CSV. Unlike a Spreadsheet copy it covers one month.
 _Avoid_: Export, summary, statement

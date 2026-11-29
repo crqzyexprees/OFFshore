@@ -14,6 +14,7 @@ A fully local desktop app (**Tauri + React** UI, **Python** backend) that reads 
 - **Spending dashboard** — Category breakdown, Budgets over, Unlinked shared expenses, and Statement Gaps and Overlaps in one "Needs attention" list
 - **Credit cards and bank accounts** — every Transaction is a Purchase, Refund, Transfer, Income, Withdrawal or Reward (see [GLOSSARY.md](GLOSSARY.md))
 - **Budgets** — a monthly amount per Category, carried forward until you change it, shown against Spending
+- **App lock** — an optional password asked for when SplitLens starts, or after Lock now; it keeps others at this computer out of the app but doesn't encrypt the data on disk
 - **Backups** — save everything to `~/Documents/SplitLens Backups/`, optionally encrypted with a password (scrypt + AES-256-GCM); restoring keeps a copy of the data it replaces
 - **Overrides** — correct a Transaction's kind or Category; re-importing a Statement keeps them
 - **Cash Purchases** — spending that's on no Statement, such as cash, entered by hand; it counts toward Spending and Budgets
@@ -161,6 +162,8 @@ git push origin main v0.2.0
 | GET | `/api/backups` | Where Backups are saved |
 | POST | `/api/backups` | Save a Backup (`password` optional; without one it's a plain SQLite copy) |
 | POST | `/api/restore` | Replace all data with a Backup (multipart: `file`, `password` if encrypted) |
+| GET, POST, PUT | `/api/lock` | The App lock: whether it's set and locked; lock now; set or change the password (`new`, `current`) |
+| POST | `/api/lock/unlock`, `/api/lock/remove` | Unlock, or turn the App lock off (`password`). While locked, every other route answers 423 |
 | POST | `/api/spreadsheets` | Save a Spreadsheet copy (a zip of CSV files) beside the Backups |
 | POST | `/api/reports` | Save a Monthly report (`month`, `kind`: `pdf` or `csv`) beside the Backups |
 | GET | `/api/statements` | List Statements, with how many of their charges pay for shared expenses |

@@ -11,6 +11,8 @@ MODEL_DIR = BACKEND_DIR / "models"
 
 APP_DATA = Path.home() / ".local" / "share" / "splitlens"
 DB_PATH = APP_DATA / "splitlens.db"
+# Kept apart from the database, so restoring a Backup doesn't change the App lock.
+LOCK_PATH = APP_DATA / "app-lock.json"
 
 # Backups go where the user can find and copy them; the copy taken before each
 # restore stays with the app's data.

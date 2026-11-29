@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { db, Account, Transaction } from "./lib/db";
+import { db, Account, LOCKED_EVENT, LockStatus, Transaction } from "./lib/db";
+import { LockScreen } from "./components/AppLock";
 import { connectBackend, inTauri, reportUiReady, shell } from "./lib/backend";
 import { Dashboard } from "./pages/Dashboard";
 import { Transactions } from "./pages/Transactions";
@@ -12,7 +13,7 @@ import { Links } from "./pages/Links";
 import { People } from "./pages/People";
 import { Groups } from "./pages/Groups";
 import { ThemePreference, useThemePreference } from "./lib/theme";
-import { Check, ChevronDown, LucideIcon, Monitor, Moon, Sun } from "lucide-react";
+import { Check, ChevronDown, Lock, LucideIcon, Monitor, Moon, Sun } from "lucide-react";
 
 type Page =
   | "dashboard" | "transactions" | "budgeting" | "shared" | "links"
@@ -61,14 +62,18 @@ function App() {
     "connecting"
   );
 
+  const [lock, setLock] = useState<LockStatus | null>(null);
+
   const loadAccounts = () => db.getAccounts().then(setAccounts);
 
   const connect = () => {
     setBackend("connecting");
     connectBackend()
-      .then(() => {
+      .then(() => db.getLock())
+      .then((status) => {
+        setLock(status);
         setBackend("ready");
-        loadAccounts();
+        if (!status.locked) loadAccounts();
       })
       .catch((e) => setBackend(e instanceof Error ? e : new Error(String(e))));
   };
@@ -76,6 +81,10 @@ function App() {
   useEffect(() => {
     reportUiReady();
     connect();
+    // Any request the backend refuses because it's locked brings up the lock screen.
+    const locked = () => setLock((s) => (s ? { ...s, locked: true } : s));
+    window.addEventListener(LOCKED_EVENT, locked);
+    return () => window.removeEventListener(LOCKED_EVENT, locked);
   }, []);
 
   if (backend !== "ready") {
@@ -103,6 +112,17 @@ function App() {
     );
   }
 
+  if (lock?.locked) {
+    return (
+      <LockScreen
+        onUnlocked={() => {
+          setLock({ ...lock, locked: false });
+          loadAccounts();
+        }}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-canvas">
       <header className="sticky top-0 z-30 border-b border-zinc-800 bg-black/95 text-white backdrop-blur">
@@ -127,6 +147,12 @@ function App() {
               </button>
             ))}
           </nav>
+          {lock?.set && (
+            <button onClick={() => db.lockNow().then(setLock)} title="Lock SplitLens" aria-label="Lock SplitLens"
+              className="shrink-0 rounded-md p-1.5 text-zinc-400 hover:bg-zinc-900 hover:text-white">
+              <Lock size={16} />
+            </button>
+          )}
           <ThemeSwitch />
         </div>
       </header>
@@ -170,7 +196,7 @@ function App() {
         {page === "groups" && <Groups onPeople={() => setPage("people")} />}
         {page === "statements" && <Statements accounts={accounts} />}
         {page === "accounts" && <Accounts accounts={accounts} onChange={loadAccounts} />}
-        {page === "settings" && <Settings />}
+        {page === "settings" && <Settings lock={lock} onLockChange={setLock} />}
       </main>
     </div>
   );

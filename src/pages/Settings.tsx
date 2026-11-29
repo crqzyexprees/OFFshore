@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { Backups } from "../components/Backups";
+import { AppLockSettings } from "../components/AppLock";
+import { LockStatus } from "../lib/db";
 import { inTauri, shell } from "../lib/backend";
 import { Card, CardTitle, PageHeader, buttonPrimary } from "../components/ui";
 
-export function Settings() {
+export function Settings({ lock, onLockChange }: { lock: LockStatus | null; onLockChange: (s: LockStatus) => void }) {
   const [safeMode, setSafeMode] = useState<boolean | null>(null);
   const [changed, setChanged] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -25,10 +27,11 @@ export function Settings() {
 
   return (
     <div className="max-w-3xl">
-      <PageHeader title="Settings" subtitle="Backups and how the app runs on this computer." />
+      <PageHeader title="Settings" subtitle="Backups, the App lock, and how the app runs on this computer." />
 
       <div className="space-y-6">
       <Backups />
+      <AppLockSettings status={lock} onChange={onLockChange} />
 
       {inTauri && (
       <Card className="p-6 space-y-3">

@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from backend import api
+from backend import api, lock
 from backend.db import connect
 from backend.statement_import import PROBLEMS, Document, Page
 
@@ -20,6 +20,7 @@ def client(tmp_path, monkeypatch):
     db_path = tmp_path / "splitlens.db"
     monkeypatch.setattr(api, "get_connection", lambda: connect(db_path))
     monkeypatch.setattr(api, "MODEL_DIR", tmp_path / "no-model")
+    monkeypatch.setattr(api, "app_lock", lock.AppLock(tmp_path / "app-lock.json"))
     # Uploads carry a stub PDF; each test says which Document it "contains".
     monkeypatch.setattr(api, "read_pdf", lambda path: client.document)
     with TestClient(api.app, base_url="http://127.0.0.1") as client:
