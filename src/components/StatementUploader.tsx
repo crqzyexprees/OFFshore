@@ -101,8 +101,9 @@ export function StatementUploader({ accounts, onImported }: UploaderProps) {
   return (
     <div>
       <p className="text-sm text-muted mb-4">
-        PDF, CSV, OFX or QFX. Statements are read and categorized on this device, and you check them
-        before they're saved. Uploading the same billing period again replaces it and keeps your edits.
+        PDF, CSV, OFX or QFX, or a scan or photo (PNG or JPEG). Statements
+        are read and categorized on this device, and you check them before they're saved. Uploading the same
+        billing period again replaces it and keeps your edits.
       </p>
 
       {accounts.length === 0 ? (
@@ -151,7 +152,7 @@ export function StatementUploader({ accounts, onImported }: UploaderProps) {
             <input
               ref={inputRef}
               type="file"
-              accept="application/pdf,.pdf,.csv,.ofx,.qfx"
+              accept="application/pdf,.pdf,.csv,.ofx,.qfx,image/png,image/jpeg,.png,.jpg,.jpeg"
               onChange={(e) => {
                 pickFile(e.target.files?.[0] ?? null);
                 e.target.value = "";
@@ -208,7 +209,9 @@ export function StatementUploader({ accounts, onImported }: UploaderProps) {
             {loading ? (
               <span className="inline-flex items-center gap-2">
                 <span className="w-4 h-4 border-2 border-current/40 border-t-current rounded-full animate-spin" />
-                Reading & classifying…
+                {file && /\.(png|jpe?g)$/i.test(file.name)
+                  ? "Reading the scan…"
+                  : "Reading & classifying…"}
               </span>
             ) : (
               "Read statement"

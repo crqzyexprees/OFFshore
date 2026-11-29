@@ -8,6 +8,7 @@ A fully local desktop app (**Tauri + React** UI, **Python** backend) that reads 
 
 - **PDF import** — finds the Account, billing period and Transactions; bad lines are reported, never silently stored
 - **CSV / OFX / QFX import** — bank Exports; OFX files name their Account and period, CSV files ask for them
+- **Scanned and photographed statements** — PNG/JPEG photos and PDFs without text are read on this computer by [RapidOCR](https://github.com/RapidAI/RapidOCR) (small PaddleOCR models, ~30 MB, on ONNX Runtime: no GPU, no download, about a second a page), then read like a PDF
 - **Review before saving** — every import opens for checking first: change a kind or Category, or leave out a misread line, with Money out and Money in totals to compare against the statement
 - **On-device Category prediction** — a small sentence-embedding model (MiniLM, ONNX Runtime) matches each transaction to its most similar labelled example, your own corrections first
 - **SQLite storage** — Accounts, transactions, duplicate statement detection; Statements are listed per Account with any Gap or Overlap between them

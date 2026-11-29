@@ -14,6 +14,10 @@ _Avoid_: Card (a credit card is one kind of Account)
 One document from a bank listing an Account's Transactions for a billing period, as printed on the Statement. A Statement is identified by its Account and billing period; importing the same period again replaces it.
 _Avoid_: Bill, PDF, file
 
+**Scan**:
+A Statement as an image: a photo, or a PDF with no text in it. Text recognition on this computer reads it, and the text is then read like any PDF Statement.
+_Avoid_: OCR, picture
+
 **Gap**:
 Days between two of an Account's Statements that no Statement covers: the next Statement doesn't start the day after the previous one ends.
 _Avoid_: Missing month, hole

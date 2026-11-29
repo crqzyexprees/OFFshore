@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from backend import backup, ledger, lock, prediction, report, sharing, splitwise, spreadsheets
 from backend.config import BACKUP_DIR, LOCK_PATH, MODEL_DIR, SAFETY_DIR
 from backend.db import get_connection, init_db
+from backend.statement_import import scanned
 from backend.statement_import import (
     BANKS, ImportProblem, Review, import_statement, is_export, preview_statement, read_export, read_pdf,
 )
@@ -332,9 +333,20 @@ def _document(file: UploadFile, period_start, period_end):
             path = Path(tmp) / file_name
             path.write_bytes(data)
             document = read_pdf(path)
+        if not document.text.strip():  # no text layer: a scan
+            document = _scanned(lambda: scanned.pdf_pages_as_images(data), file_name)
+    elif scanned.is_image(file_name):
+        document = _scanned(lambda: [data], file_name)
     else:
-        raise HTTPException(status_code=400, detail="The file is not a PDF, CSV, OFX or QFX file")
+        raise HTTPException(status_code=400, detail="The file is not a PDF, CSV, OFX or QFX file, or a PNG or JPEG scan")
     return document, period
+
+
+def _scanned(images, file_name):
+    try:
+        return scanned.read_scanned(images(), file_name)
+    except scanned.ScanError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
 
 
 def _review(text: Optional[str]) -> Optional[Review]:
