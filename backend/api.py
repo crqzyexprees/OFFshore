@@ -458,8 +458,8 @@ def delete_settlement(settlement_id: int):
     return {"ok": True}
 
 
-@app.get("/api/reconcile")
-def get_reconcile():
+@app.get("/api/links")
+def get_links():
     """Suggested Links, and every expense the user paid that isn't counted yet."""
     def collect(conn):
         waiting = [e for e in sharing.expenses(conn) if not e["counted"]]

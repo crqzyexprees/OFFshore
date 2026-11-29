@@ -18,10 +18,10 @@ export function Links({ onImportSplitwise }: { onImportSplitwise: () => void }) 
 
   const load = async () => {
     try {
-      const [reconcile, all, txs] = await Promise.all([db.getReconcile(), db.getShared(), db.getTransactions({ kind: "purchase" })]);
-      setSuggestions(reconcile.suggestions);
-      setSelected(new Set(reconcile.suggestions.map((s) => s.expense_id)));
-      setWaiting(reconcile.unlinked);
+      const [links, all, txs] = await Promise.all([db.getLinks(), db.getShared(), db.getTransactions({ kind: "purchase" })]);
+      setSuggestions(links.suggestions);
+      setSelected(new Set(links.suggestions.map((s) => s.expense_id)));
+      setWaiting(links.unlinked);
       setLinked(all.filter((e) => e.transaction !== null));
       const taken = new Set(all.map((e) => e.transaction?.id).filter(Boolean));
       setPurchases(txs.filter((t) => !taken.has(t.id)));

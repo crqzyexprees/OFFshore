@@ -314,7 +314,7 @@ export const db = {
     request<{ id: number }>("/api/settlements", { method: "POST", body: JSON.stringify(settlement) }),
   deleteSettlement: (id: number) => request<{ ok: true }>(`/api/settlements/${id}`, { method: "DELETE" }),
 
-  getReconcile: () => request<{ suggestions: LinkSuggestion[]; unlinked: SharedExpense[] }>("/api/reconcile"),
+  getLinks: () => request<{ suggestions: LinkSuggestion[]; unlinked: SharedExpense[] }>("/api/links"),
 
   previewSplitwise: (file: File) => {
     const form = new FormData();

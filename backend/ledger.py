@@ -92,7 +92,7 @@ def statements(conn: sqlite3.Connection) -> list[dict]:
 def delete_statement(conn: sqlite3.Connection, statement_id: int) -> list[dict]:
     """Removes the Statement and its Transactions, Overrides included.
     Returns the Shared Expenses its Purchases paid for: they're unlinked, so
-    they wait on Reconcile again (docs/adr/0007)."""
+    they are Unlinked again (docs/adr/0007)."""
     with unit_of_work(conn):
         unlinked = [dict(r) for r in conn.execute(
             """SELECT e.id, e.date, e.description FROM shared_expenses e
@@ -242,7 +242,7 @@ def set_override(
         if shared:
             raise LedgerError(
                 f"This Purchase pays for the shared expense \u201c{shared['description']}\u201d. "
-                "Unlink it on Reconcile first."
+                "Unlink it on Links first."
             )
     if predicted is None and has_category(effective_kind) and predictor is not None:
         predicted, confidence = predictor.predict(

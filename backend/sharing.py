@@ -366,7 +366,7 @@ def balances(conn: sqlite3.Connection) -> dict[int, int]:
     return {r["person_id"]: r["cents"] for r in rows if r["cents"]}
 
 
-# ── Reconcile: suggested Links ──────────────────────────────────────────────
+# ── Suggested Links ────────────────────────────────────────────────────────
 
 _MIN_SCORE = 60
 

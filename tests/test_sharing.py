@@ -165,7 +165,7 @@ def test_a_linked_purchase_must_stay_a_purchase(conn, friends):
     card_with(conn, "2026-11-02,OLIVE GARDEN,-90.00", "2026-11-03,COFFEE,-4.00")
     olive = tx_id(conn, "OLIVE GARDEN")
     sharing.link(conn, sharing.add_expense(conn, dinner(*friends)), olive)
-    with pytest.raises(LedgerError, match="Unlink it on Reconcile first"):
+    with pytest.raises(LedgerError, match="Unlink it on Links first"):
         ledger.set_override(conn, olive, kind="peer_transfer", category=None)
     ledger.set_override(conn, olive, kind=None, category="Dining")  # a Category is fine
 

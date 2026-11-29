@@ -116,6 +116,16 @@ A trained classifier (`ml/`, needs torch and the Kaggle datasets) is still
 supported and used when no embedding model is installed; see
 [ml/README.md](ml/README.md) and [docs/adr/0006](docs/adr/0006-predict-categories-from-examples.md).
 
+### Releasing a version
+
+The version lives in `package.json` only: Tauri reads it from there, and
+`npm version` copies it into the Rust crate.
+
+```bash
+npm version 0.2.0      # bumps package.json and src-tauri/Cargo.toml, commits, tags v0.2.0
+git push origin main v0.2.0
+```
+
 ## Project Structure
 
 ```
@@ -158,7 +168,7 @@ supported and used when no embedding model is installed; see
 | PUT, DELETE | `/api/shared/{id}` | Edit or remove a shared expense |
 | POST | `/api/shared/{id}/link` | Link to the Purchase that paid for it (`transaction_id`, null unlinks) |
 | GET, POST | `/api/settlements` | Payments between you and a Person, any amount (`person_id`, `cents`, `direction`) |
-| GET | `/api/reconcile` | Suggested links and the shared expenses not counted yet |
+| GET | `/api/links` | Suggested Links and the Unlinked shared expenses |
 | POST | `/api/splitwise/preview`, `/api/splitwise/import` | Read a Splitwise export, then import it |
 | POST | `/api/import` | Import a Statement — PDF, CSV, OFX or QFX (multipart: `file`, optional `account_id`, `period_start`, `period_end`) |
 

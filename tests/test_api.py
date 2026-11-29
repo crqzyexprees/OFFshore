@@ -163,9 +163,9 @@ def test_sharing_round_trip(client):
         "date": "2025-12-10", "description": "Olive Garden dinner", "category": "Dining",
         "total_cents": 9000, "your_share_cents": 4500, "shares": [{"person_id": alex, "cents": 4500}],
     }).json()["id"]
-    reconcile = client.get("/api/reconcile").json()
-    [suggestion] = reconcile["suggestions"]
-    assert [e["id"] for e in reconcile["unlinked"]] == [expense]
+    links = client.get("/api/links").json()
+    [suggestion] = links["suggestions"]
+    assert [e["id"] for e in links["unlinked"]] == [expense]
     assert client.post(f"/api/shared/{expense}/link", json={"transaction_id": suggestion["transaction_id"]}).status_code == 200
     # Counted in the Purchase's own Category (no model here, so Other): the Share, not the $90.
     assert [c["cents"] for c in client.get("/api/spending/2025-12").json()["categories"]] == [4500]

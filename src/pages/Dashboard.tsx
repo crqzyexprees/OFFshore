@@ -33,7 +33,7 @@ export function Dashboard({ onImport, onGo }: { onImport: () => void; onGo: (pag
 
   useEffect(() => {
     db.getPeople().then(setPeople, () => setPeople([]));
-    db.getReconcile().then((r) => setNotCounted(r.unlinked.length), () => setNotCounted(0));
+    db.getLinks().then((r) => setNotCounted(r.unlinked.length), () => setNotCounted(0));
     db.getAccounts().then(setAccounts, () => setAccounts([]));
     db.getStatements().then(setStatements, () => setStatements([]));
   }, []);

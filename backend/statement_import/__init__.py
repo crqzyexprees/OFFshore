@@ -88,7 +88,7 @@ class UnmatchedOverride:
 @dataclass
 class UnmatchedLink:
     """A Shared Expense whose Linked Purchase isn't in the new import, so it
-    was unlinked and waits on Reconcile again (docs/adr/0007)."""
+    was unlinked and is Unlinked again (docs/adr/0007)."""
 
     expense_id: int
     expense_description: str
