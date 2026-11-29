@@ -1,0 +1,33 @@
+name: Release
+
+# Pushing a version tag (`npm version 0.2.0 && git push origin main v0.2.0`)
+# builds the AppImage, .deb and .rpm the same way `npm run app:build` does
+# locally, and publishes them as that version's GitHub Release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the tag matches package.json
+        run: |
+          version=$(node -p "require('./package.json').version")
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME but package.json says $version"; exit 1; }
+      - name: Build in the Ubuntu 22.04 container
+        run: packaging/build-linux.sh
+      - name: Publish the Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" release/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" release/* --title "SplitLens ${GITHUB_REF_NAME#v}" --generate-notes
+          fi
