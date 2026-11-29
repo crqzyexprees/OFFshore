@@ -1,0 +1,84 @@
+# SplitLens: where things stand
+
+_Last updated 2026-11-29._
+
+## Done
+
+### On `main` (pushed, CI passing; last release tag is still v0.1.0)
+
+- **Statements**
+  - Import from PDF, CSV, OFX and QFX.
+  - Statements are grouped by Account, with Gaps and Overlaps shown.
+  - **Review before saving:** change a kind or Category, or leave out a misread line. Money out and Money in totals are shown to check against the paper statement.
+- **Spending**
+  - Category prediction runs on this computer (MiniLM).
+  - Overrides survive re-imports.
+  - Refunds take their purchase's Category.
+- **Cash Purchases:** spending that's on no Statement, entered by hand.
+- **Budgets:** one amount per Category, plus the "Spending without a Budget" list.
+- **Dashboard**
+  - Month-over-month bars with amounts.
+  - A "Needs attention" list.
+  - **Monthly report** as PDF or CSV.
+- **Shared:** People, Groups and Links in tabs.
+  - Splitwise import.
+  - Settlements and part payments.
+  - People can have an email address, and get a reminder email for what they owe.
+- **Backups:** optionally encrypted, plus a Spreadsheet copy.
+- **App lock:** an optional password at startup or after "Lock now". It doesn't encrypt the data, and the app says so.
+- **Tests and CI**
+  - Tests run on every push: pytest (147) and Vitest (10).
+  - A `v*` tag builds and publishes a Release (AppImage, deb, rpm).
+- **Versioning:** the version number lives only in `package.json` (`npm version X`).
+
+### On branch `scanned-statements` (pushed, not merged)
+
+- **Scans and photos (PNG/JPEG), and PDFs without text,** are read by RapidOCR on this computer.
+  - Small models (31 MB) on ONNX Runtime: about 1 s per page and about 500 MB of memory, with no GPU, download or Ollama.
+  - Tilted pages are levelled, and phone photos are turned upright using their EXIF rotation tag.
+  - The text then goes through the normal statement reader, followed by the review.
+- **Fixes to the statement reader,** found by testing real sample statements. These also help normal PDF imports:
+  - The bank is matched on whole words ("CARD PURCHASE" no longer means Chase).
+  - With Debit and Credit columns, direction comes from the running balance.
+  - American Express: the period comes from the closing date plus the days in the billing period; five-digit account endings and starred posting dates are handled.
+  - A line dated like a row whose amount can't be read is reported as skipped, never dropped silently.
+- **Tests:** 158 backend tests pass, including real OCR on generated statement pages.
+- **Real samples tested** (official American Express sample; Mammoth's test-data checking statement):
+
+  | Sample | Scan | Phone-style photo | Notes |
+  |---|---|---|---|
+  | Checking (48 transactions) | 48/48 | 48/48 | |
+  | Amex (39 transactions) | 37 | all 39 | Scan: the 2 misses are listed as skipped. Photo: one minus sign lost |
+
+## Left to do
+
+### Image reading (before merging `scanned-statements`)
+
+1. **Test on real statements of your own:** 10–20 photos and scans of different banks, all kept local, to measure the real error rate.
+2. **Check against the statement's printed totals.** Statements print totals such as "New Charges" and "Payments/Credits". Warn in the review when what was read doesn't add up. This catches a lost minus sign, a missed line, or a misread amount.
+3. **Card payments read as purchases:** a blurry photo can lose the minus sign on "-$500.00". The totals check in item 2 would catch it. Possibly also treat "PAYMENT - THANK YOU" on a card as money in.
+4. **Fine-tuning the OCR recognizer:** only if item 1 shows frequent character errors that item 2 can't catch.
+   - The plan: generate statement-style training lines, fine-tune PaddleOCR's recognizer, export it to ONNX, and keep it only if it beats the current model on the real test set.
+5. **App size:** OpenCV adds about 170 MB unpacked, probably 50–100 MB on the AppImage. Rebuild and check before releasing.
+6. Then merge to main, and update the README and the scan section of the glossary if anything changes.
+
+### Features
+
+- **Merchant rules** (item 1 of the original list, never started): "always put STARBUCKS in Dining".
+- Possibly: rows from PDFs whose date is damaged by watermarks or print artifacts are still lost. These are rare outside sample PDFs.
+
+### Housekeeping
+
+- **CI warning:** `actions/checkout@v4`, `setup-python@v5` and `setup-node@v4` run on the deprecated Node.js 20. Move them to the current major versions.
+- **Next release:** `npm version 0.2.0`, push the tag, and CI builds and publishes the AppImage, deb and rpm.
+- The installed Ollama models (moondream, qwen2.5) are no longer used by SplitLens and can be removed if you want the disk space back.
+
+## How to pick up
+
+```sh
+git checkout scanned-statements          # image reading + reader fixes
+.venv/bin/python -m pytest -q            # 158 tests
+npm test                                 # Vitest
+```
+
+The Python dev environment has no pip. Install packages with `uv pip install --python .venv/bin/python <package>`.
