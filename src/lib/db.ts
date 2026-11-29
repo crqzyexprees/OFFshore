@@ -396,6 +396,9 @@ export const db = {
 
   /** Saves a Spreadsheet copy of all data (a zip of CSV files) beside the Backups. */
   saveSpreadsheets: () => request<{ path: string }>("/api/spreadsheets", { method: "POST" }),
+  /** The month's Monthly report, saved beside the Backups. */
+  saveReport: (month: string, kind: "pdf" | "csv") =>
+    request<{ path: string }>("/api/reports", { method: "POST", body: JSON.stringify({ month, kind }) }),
 
   /** Replaces all data with the Backup. `previous` is where the data as it was is saved. */
   restoreBackup: (file: File, password: string | null) => {

@@ -139,3 +139,7 @@ _Avoid_: Export, snapshot, save
 **Spreadsheet copy**:
 All the user's data as readable spreadsheets, for looking at or for other tools. Unlike a Backup it can't be restored.
 _Avoid_: Export (that's a bank's file), report, dump
+
+**Monthly report**:
+One month's Spending, Budgets and Balances, with everything that counted as Spending, as a PDF to read or print, or as a CSV. Unlike a Spreadsheet copy it covers one month.
+_Avoid_: Export, summary, statement

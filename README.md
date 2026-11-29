@@ -19,6 +19,7 @@ A fully local desktop app (**Tauri + React** UI, **Python** backend) that reads 
 - **Shared expenses** — split costs with People and Groups, by hand or imported from Splitwise; only your Share counts as Spending ([ADR 0007](docs/adr/0007-spending-counts-your-share-of-shared-expenses.md)). Split a Purchase straight from Transactions, edit an expense, and record full or partial Settlements
 - **Links** — link each shared expense you paid to the Purchase that paid for it; Links survive re-importing a Statement, and any that can't are reported
 - **Spreadsheet copy** — all your data as a zip of CSV files, readable in any spreadsheet app
+- **Monthly report** — one month's Spending, Budgets and Balances as a PDF (written without a PDF library) or a CSV, from the Dashboard
 
 ## Architecture
 
@@ -160,6 +161,7 @@ git push origin main v0.2.0
 | POST | `/api/backups` | Save a Backup (`password` optional; without one it's a plain SQLite copy) |
 | POST | `/api/restore` | Replace all data with a Backup (multipart: `file`, `password` if encrypted) |
 | POST | `/api/spreadsheets` | Save a Spreadsheet copy (a zip of CSV files) beside the Backups |
+| POST | `/api/reports` | Save a Monthly report (`month`, `kind`: `pdf` or `csv`) beside the Backups |
 | GET | `/api/statements` | List Statements, with how many of their charges pay for shared expenses |
 | DELETE | `/api/statements/{id}` | Remove a Statement; returns the shared expenses it unlinks |
 | GET, POST | `/api/cash` | Cash Purchases (`?month=YYYY-MM`); add one (`date`, `description`, `category`, `amount_cents`) |

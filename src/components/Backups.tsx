@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { shell } from "../lib/backend";
 import { db } from "../lib/db";
 import { Card, CardTitle, buttonGhost, buttonPrimary, field } from "./ui";
 
-type Status = { kind: "ok" | "error"; text: string } | null;
+type Status = { kind: "ok" | "error"; text: string; path?: string } | null;
 
 /** Save the whole database to a file, or replace it with one. */
 export function Backups() {
@@ -41,7 +42,7 @@ export function Backups() {
     setSaved(null);
     try {
       const result = await db.saveBackup(encrypt ? password : null);
-      setSaved({ kind: "ok", text: `Saved to ${result.path}` });
+      setSaved({ kind: "ok", text: `Saved to ${result.path}`, path: result.path });
       setPassword("");
       setConfirm("");
     } catch (e) {
@@ -56,7 +57,7 @@ export function Backups() {
     setCopied(null);
     try {
       const { path } = await db.saveSpreadsheets();
-      setCopied({ kind: "ok", text: `Saved to ${path}` });
+      setCopied({ kind: "ok", text: `Saved to ${path}`, path });
     } catch (e) {
       setCopied({ kind: "error", text: e instanceof Error ? e.message : String(e) });
     } finally {
@@ -172,5 +173,18 @@ export function Backups() {
 
 function StatusLine({ status }: { status: NonNullable<Status> }) {
   const color = status.kind === "ok" ? "text-emerald-700 dark:text-emerald-400" : "text-red-600 dark:text-red-400";
-  return <p className={`text-sm break-all ${color}`}>{status.text}</p>;
+  const folder = status.path?.slice(0, status.path.lastIndexOf("/"));
+  return (
+    <p className={`text-sm break-all ${color}`}>
+      {status.text}
+      {folder && (
+        <>
+          {" "}
+          <button onClick={() => shell.openOutside(folder).catch(() => {})} className="font-medium text-ink underline underline-offset-4">
+            Show in folder
+          </button>
+        </>
+      )}
+    </p>
+  );
 }

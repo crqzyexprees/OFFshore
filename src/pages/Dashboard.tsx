@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Bar, BarChart, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis } from "recharts";
-import { AlertTriangle, ChevronRight, PieChart as PieIcon } from "lucide-react";
+import { AlertTriangle, ChevronRight, FileCheck2, FileDown, PieChart as PieIcon, X } from "lucide-react";
 import { Account, BudgetLine, db, Person, Spending, Statement } from "../lib/db";
 import { formatMoney } from "../lib/reference";
 import { monthLabel, shiftMonth, thisMonth } from "../lib/month";
 import { MonthPicker } from "../components/MonthPicker";
 import { CategoryBreakdown } from "../components/CategoryBreakdown";
-import { Card, CardTitle, EmptyState, PageHeader, Stat } from "../components/ui";
+import { Card, CardTitle, EmptyState, PageHeader, Stat, buttonGhost } from "../components/ui";
+import { shell } from "../lib/backend";
 import { coverage, coverageProblems, todayIso } from "../lib/coverage";
 
 const HISTORY = 6; // months in the month-over-month chart
@@ -27,6 +28,33 @@ const barLabel = (value: unknown) => {
   return dollars >= 1000 ? `$${(dollars / 1000).toFixed(1)}k` : `$${Math.round(dollars)}`;
 };
 
+type Saved = { path: string } | { error: string } | null;
+
+/** Saves the shown month's Monthly report as a PDF or a CSV. */
+function ReportButtons({ month, onSaved }: { month: string; onSaved: (s: Saved) => void }) {
+  const [busy, setBusy] = useState<"pdf" | "csv" | null>(null);
+  const save = async (kind: "pdf" | "csv") => {
+    setBusy(kind);
+    try {
+      onSaved(await db.saveReport(month, kind));
+    } catch (e) {
+      onSaved({ error: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <>
+      {(["pdf", "csv"] as const).map((kind) => (
+        <button key={kind} className={buttonGhost} disabled={busy !== null} onClick={() => save(kind)}
+          title={`Save ${monthLabel(month)} as a ${kind.toUpperCase()} report`}>
+          <FileDown size={15} /> {busy === kind ? "Saving…" : `${kind.toUpperCase()} report`}
+        </button>
+      ))}
+    </>
+  );
+}
+
 type Destination = "budgeting" | "links" | "statements" | "shared";
 
 export function Dashboard({ onImport, onGo }: { onImport: () => void; onGo: (page: Destination) => void }) {
@@ -34,6 +62,7 @@ export function Dashboard({ onImport, onGo }: { onImport: () => void; onGo: (pag
   const [history, setHistory] = useState<{ month: string; spending: Spending }[] | null>(null);
   const [budgets, setBudgets] = useState<BudgetLine[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
+  const [saved, setSaved] = useState<Saved>(null);
   const [notCounted, setNotCounted] = useState(0);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [statements, setStatements] = useState<Statement[]>([]);
@@ -82,8 +111,32 @@ export function Dashboard({ onImport, onGo }: { onImport: () => void; onGo: (pag
       <PageHeader
         title="Dashboard"
         subtitle="Overview of your spending across every account."
-        actions={<MonthPicker month={month} onChange={setMonth} latest={thisMonth()} />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <ReportButtons month={month} onSaved={setSaved} />
+            <MonthPicker month={month} onChange={setMonth} latest={thisMonth()} />
+          </div>
+        }
       />
+
+      {saved && (
+        <div className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm">
+          {"error" in saved ? (
+            <span className="flex-1 text-red-600 dark:text-red-400">{saved.error}</span>
+          ) : (
+            <>
+              <FileCheck2 size={16} className="shrink-0 text-emerald-700 dark:text-emerald-400" />
+              <span className="min-w-0 flex-1 break-all text-ink-soft">Saved {saved.path}</span>
+              <button className={buttonGhost} onClick={() => shell.openOutside(saved.path).catch((e) => setSaved({ error: String(e) }))}>
+                Open
+              </button>
+            </>
+          )}
+          <button className="rounded-md p-1 text-faint hover:text-ink" onClick={() => setSaved(null)} aria-label="Dismiss">
+            <X size={15} />
+          </button>
+        </div>
+      )}
 
       <div className={`grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6 ${withdrawn > 0 ? "xl:grid-cols-4" : "lg:grid-cols-3"}`}>
         <Stat

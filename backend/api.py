@@ -12,7 +12,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from backend import backup, ledger, prediction, sharing, splitwise, spreadsheets
+from backend import backup, ledger, prediction, report, sharing, splitwise, spreadsheets
 from backend.config import BACKUP_DIR, MODEL_DIR, SAFETY_DIR
 from backend.db import get_connection, init_db
 from backend.statement_import import BANKS, ImportProblem, import_statement, is_export, read_export, read_pdf
@@ -355,6 +355,17 @@ def save_spreadsheets():
     with closing(get_connection()) as conn:
         path = spreadsheets.save_spreadsheets(conn, BACKUP_DIR)
     return {"path": str(path)}
+
+
+class ReportIn(BaseModel):
+    month: str
+    kind: str  # "pdf" or "csv"
+
+
+@app.post("/api/reports")
+def save_report(body: ReportIn):
+    """The month's Monthly report, saved beside the Backups."""
+    return {"path": str(_sharing(lambda c: report.save_report(c, body.month, body.kind, BACKUP_DIR)))}
 
 
 @app.post("/api/restore")
