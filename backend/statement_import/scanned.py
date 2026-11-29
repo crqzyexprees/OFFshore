@@ -15,7 +15,7 @@ import numpy as np
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg")
 
 _MAX_SIDE = 2500  # pixels; larger photos are scaled down first (much faster, no less legible)
-_MAX_PAGES = 12
+_MAX_PAGES = 30  # about half a minute
 _RENDER_SCALE = 3  # a scanned PDF's pages are read at 216 dpi
 
 
