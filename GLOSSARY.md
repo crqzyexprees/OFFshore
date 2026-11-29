@@ -82,6 +82,10 @@ _Avoid_: Tag, label, type
 A kind or Category the user assigns to one Transaction by hand. It affects that Transaction only and always wins over a Merchant rule or prediction.
 _Avoid_: Correction, manual category, edit
 
+**Review**:
+Checking a Statement before it's saved: each line's kind and Category can be changed, and a misread line left out. A change becomes an Override only where it differs from what import chose, so later predictions can still improve the rest.
+_Avoid_: Preview (that's what the user reviews), confirmation
+
 **Merchant rule**:
 A user-defined rule that assigns a kind, a Category, or both to every Transaction whose description matches it, past and future, except Overridden ones.
 _Avoid_: Auto-categorisation, alias

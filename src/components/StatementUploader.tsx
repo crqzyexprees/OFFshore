@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { FileText, Upload } from "lucide-react";
-import { db, Account, ApiError, ImportProblem, ImportResult } from "../lib/db";
+import { db, Account, ApiError, ImportProblem, ImportResult, StatementPreview, StatementReview as Review } from "../lib/db";
+import { StatementReview } from "./StatementReview";
 import { bankName, formatMoney, useReference } from "../lib/reference";
 import { formatRange } from "../lib/coverage";
 
@@ -27,6 +28,8 @@ export function StatementUploader({ accounts, onImported }: UploaderProps) {
   const [periodStart, setPeriodStart] = useState("");
   const [periodEnd, setPeriodEnd] = useState("");
   const [result, setResult] = useState<ImportResult | null>(null);
+  const [preview, setPreview] = useState<StatementPreview | null>(null);
+  const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [loading, setLoading] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -35,27 +38,51 @@ export function StatementUploader({ accounts, onImported }: UploaderProps) {
   const needsPeriod = problem?.problem === "needs_period";
   const needsAccount = problem?.problem === "needs_account";
 
+  const options = () => ({
+    accountId: accountId ?? undefined,
+    period: periodStart && periodEnd ? { start: periodStart, end: periodEnd } : undefined,
+  });
+
+  const showProblem = (e: unknown) => {
+    if (e instanceof ApiError && e.problem) {
+      setProblem(e.problem);
+      // The backend matched the Account; keep it so the next attempt uses it.
+      if (e.problem.problem === "needs_period") setAccountId(e.problem.account_id);
+    } else {
+      setProblem({ message: e instanceof Error ? e.message : String(e) });
+    }
+  };
+
+  /** Saves the Statement as reviewed. */
+  const save = async (review: Review) => {
+    if (!file || !preview) return;
+    setSaving(true);
+    try {
+      // The period the preview found, so the saved Statement is the one reviewed.
+      setResult(await db.importStatement(file, {
+        accountId: preview.account_id,
+        period: { start: preview.period_start, end: preview.period_end },
+      }, review));
+      setPreview(null);
+      onImported();
+    } catch (e) {
+      setPreview(null);
+      showProblem(e);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  /** Reads the Statement and opens it for review. */
   const handleImport = async () => {
     if (!file) return;
     setLoading(true);
     setProblem(null);
     setResult(null);
     try {
-      setResult(
-        await db.importStatement(file, {
-          accountId: accountId ?? undefined,
-          period: periodStart && periodEnd ? { start: periodStart, end: periodEnd } : undefined,
-        })
-      );
-      onImported();
+      setPreview(await db.previewStatement(file, options()));
     } catch (e) {
-      if (e instanceof ApiError && e.problem) {
-        setProblem(e.problem);
-        // The backend matched the Account; keep it so the next attempt uses it.
-        if (e.problem.problem === "needs_period") setAccountId(e.problem.account_id);
-      } else {
-        setProblem({ message: e instanceof Error ? e.message : String(e) });
-      }
+      showProblem(e);
     } finally {
       setLoading(false);
     }
@@ -74,8 +101,8 @@ export function StatementUploader({ accounts, onImported }: UploaderProps) {
   return (
     <div>
       <p className="text-sm text-muted mb-4">
-        PDF, CSV, OFX or QFX. Statements are read and categorized on this device. Uploading the same
-        billing period again replaces it and keeps your edits.
+        PDF, CSV, OFX or QFX. Statements are read and categorized on this device, and you check them
+        before they're saved. Uploading the same billing period again replaces it and keeps your edits.
       </p>
 
       {accounts.length === 0 ? (
@@ -184,10 +211,20 @@ export function StatementUploader({ accounts, onImported }: UploaderProps) {
                 Reading & classifying…
               </span>
             ) : (
-              "Upload statement"
+              "Read statement"
             )}
           </button>
         </div>
+      )}
+
+      {preview && (
+        <StatementReview
+          preview={preview}
+          accountName={accountName(preview.account_id)}
+          saving={saving}
+          onSave={save}
+          onCancel={() => setPreview(null)}
+        />
       )}
 
       {problem && !needsPeriod && (

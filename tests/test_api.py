@@ -1,6 +1,7 @@
 """The HTTP adapter: routes map onto the ledger and Statement import, and
 import problems reach the UI in the shape src/lib/db.ts expects."""
 
+import json
 import re
 from pathlib import Path
 
@@ -241,3 +242,19 @@ def test_cash_purchases_round_trip(client):
     assert client.put(f"/api/cash/{cash}", json={**body, "amount_cents": -5}).status_code == 400
     assert client.delete(f"/api/cash/{cash}").status_code == 200
     assert client.delete(f"/api/cash/{cash}").status_code == 404
+
+
+def test_preview_then_reviewed_import(client):
+    add_card(client)
+    doc = chase("12/10 SHOES 100.00", "12/11 JUNK 5.00")
+    client.document = doc
+    preview = client.post("/api/import/preview", files={"file": ("s.pdf", b"%PDF-1.4 stub")}).json()
+    assert [line["description"] for line in preview["lines"]] == ["SHOES", "JUNK"]
+    assert client.get("/api/statements").json() == []
+
+    review = {"fingerprint": preview["fingerprint"], "skip": [1], "changes": {"0": ["purchase", "Shopping"]}}
+    result = upload(client, doc, review=json.dumps(review))
+    assert result.status_code == 200, result.text
+    assert result.json()["imported"] == 1
+    assert client.get("/api/spending/2025-12").json()["categories"] == [{"category": "Shopping", "cents": 10000}]
+    assert upload(client, doc, review="not json").status_code == 400

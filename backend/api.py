@@ -1,4 +1,5 @@
 import hmac
+import json
 import os
 import tempfile
 from contextlib import asynccontextmanager, closing
@@ -15,7 +16,9 @@ from pydantic import BaseModel, Field
 from backend import backup, ledger, prediction, report, sharing, splitwise, spreadsheets
 from backend.config import BACKUP_DIR, MODEL_DIR, SAFETY_DIR
 from backend.db import get_connection, init_db
-from backend.statement_import import BANKS, ImportProblem, import_statement, is_export, read_export, read_pdf
+from backend.statement_import import (
+    BANKS, ImportProblem, Review, import_statement, is_export, preview_statement, read_export, read_pdf,
+)
 from backend.vocabulary import ACCOUNT_KINDS, CATEGORIES, CATEGORIZED_KINDS, KINDS
 
 predictor: prediction.CategoryPredictor = prediction.NoModel()
@@ -300,13 +303,8 @@ def set_override(tx_id: int, body: OverrideIn):
     return {"ok": True, "repredicted": updated}
 
 
-@app.post("/api/import")
-def import_statement_route(
-    file: UploadFile = File(...),
-    account_id: Optional[int] = Form(None),
-    period_start: Optional[date] = Form(None),
-    period_end: Optional[date] = Form(None),
-):
+def _document(file: UploadFile, period_start, period_end):
+    """The uploaded file read as a Document or an Export, and the period the user gave."""
     file_name = Path(file.filename or "statement.pdf").name
     data = file.file.read()
     if (period_start is None) != (period_end is None):
@@ -325,10 +323,54 @@ def import_statement_route(
             document = read_pdf(path)
     else:
         raise HTTPException(status_code=400, detail="The file is not a PDF, CSV, OFX or QFX file")
+    return document, period
 
+
+def _review(text: Optional[str]) -> Optional[Review]:
+    """The review sent as JSON: {fingerprint, skip: [line], changes: {line: [kind, category]}}."""
+    if not text:
+        return None
+    try:
+        raw = json.loads(text)
+        return Review(
+            fingerprint=str(raw["fingerprint"]),
+            skip={int(i) for i in raw.get("skip", [])},
+            changes={int(i): (str(k), c) for i, (k, c) in raw.get("changes", {}).items()},
+        )
+    except (ValueError, KeyError, TypeError) as e:
+        raise HTTPException(status_code=400, detail="The review isn't in a form we recognise") from e
+
+
+@app.post("/api/import/preview")
+def preview_statement_route(
+    file: UploadFile = File(...),
+    account_id: Optional[int] = Form(None),
+    period_start: Optional[date] = Form(None),
+    period_end: Optional[date] = Form(None),
+):
+    """What importing the file would store, without storing it."""
+    document, period = _document(file, period_start, period_end)
     with closing(get_connection()) as conn:
         try:
-            result = import_statement(conn, document, account_id=account_id, period=period, predictor=predictor)
+            return preview_statement(conn, document, account_id=account_id, period=period, predictor=predictor).to_json()
+        except ImportProblem as e:
+            raise HTTPException(status_code=422, detail=e.to_json()) from e
+
+
+@app.post("/api/import")
+def import_statement_route(
+    file: UploadFile = File(...),
+    account_id: Optional[int] = Form(None),
+    period_start: Optional[date] = Form(None),
+    period_end: Optional[date] = Form(None),
+    review: Optional[str] = Form(None),
+):
+    document, period = _document(file, period_start, period_end)
+    reviewed = _review(review)
+    with closing(get_connection()) as conn:
+        try:
+            result = import_statement(conn, document, account_id=account_id, period=period,
+                                      predictor=predictor, review=reviewed)
         except ImportProblem as e:
             raise HTTPException(status_code=422, detail=e.to_json()) from e
     return result.to_json()

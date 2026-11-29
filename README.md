@@ -8,6 +8,7 @@ A fully local desktop app (**Tauri + React** UI, **Python** backend) that reads 
 
 - **PDF import** — finds the Account, billing period and Transactions; bad lines are reported, never silently stored
 - **CSV / OFX / QFX import** — bank Exports; OFX files name their Account and period, CSV files ask for them
+- **Review before saving** — every import opens for checking first: change a kind or Category, or leave out a misread line, with Money out and Money in totals to compare against the statement
 - **On-device Category prediction** — a small sentence-embedding model (MiniLM, ONNX Runtime) matches each transaction to its most similar labelled example, your own corrections first
 - **SQLite storage** — Accounts, transactions, duplicate statement detection; Statements are listed per Account with any Gap or Overlap between them
 - **Spending dashboard** — Category breakdown, Budgets over, Unlinked shared expenses, and Statement Gaps and Overlaps in one "Needs attention" list
@@ -176,7 +177,8 @@ git push origin main v0.2.0
 | GET, POST | `/api/settlements` | Payments between you and a Person, any amount (`person_id`, `cents`, `direction`) |
 | GET | `/api/links` | Suggested Links and the Unlinked shared expenses |
 | POST | `/api/splitwise/preview`, `/api/splitwise/import` | Read a Splitwise export, then import it |
-| POST | `/api/import` | Import a Statement — PDF, CSV, OFX or QFX (multipart: `file`, optional `account_id`, `period_start`, `period_end`) |
+| POST | `/api/import/preview` | Read a Statement without saving it, for review (same fields as `/api/import`) |
+| POST | `/api/import` | Import a Statement — PDF, CSV, OFX or QFX (multipart: `file`, optional `account_id`, `period_start`, `period_end`, and `review`: JSON `{fingerprint, skip, changes}` from a preview) |
 
 An import the backend can't complete on its own returns `422` with a `problem` code:
 `needs_account`, `needs_period`, `account_mismatch` or `no_transactions`. Nothing is stored.

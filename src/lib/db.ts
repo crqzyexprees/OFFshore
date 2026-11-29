@@ -255,9 +255,51 @@ export interface ImportResult {
   }[];
 }
 
+/** A Statement read but not stored yet, for the user to check first. */
+export interface StatementPreview {
+  account_id: number;
+  bank: string | null;
+  period_start: string;
+  period_end: string;
+  lines: {
+    date: string;
+    description: string;
+    amount_cents: number;
+    direction: "in" | "out";
+    kind: Kind;
+    category: string | null;
+    confidence: number | null;
+    /** The kind or Category comes from an earlier edit of this line. */
+    edited: boolean;
+  }[];
+  rejected: Rejected;
+  /** The saved Statement with this period, which saving replaces. */
+  replaces: { id: number; file_name: string | null; imported_at: string } | null;
+  overlaps: ImportResult["overlaps"];
+  fingerprint: string;
+}
+
+/** What the user decided while reviewing: lines (by position) left out, and each kept line's kind and Category. */
+export interface StatementReview {
+  fingerprint: string;
+  skip: number[];
+  changes: Record<string, [Kind, string | null]>;
+}
+
 export interface ImportOptions {
   accountId?: number;
   period?: { start: string; end: string };
+}
+
+function importForm(file: File, options: ImportOptions) {
+  const form = new FormData();
+  form.append("file", file);
+  if (options.accountId != null) form.append("account_id", String(options.accountId));
+  if (options.period) {
+    form.append("period_start", options.period.start);
+    form.append("period_end", options.period.end);
+  }
+  return form;
 }
 
 export const db = {
@@ -374,14 +416,14 @@ export const db = {
       body: JSON.stringify(override),
     }),
 
-  importStatement: (file: File, options: ImportOptions = {}) => {
-    const form = new FormData();
-    form.append("file", file);
-    if (options.accountId != null) form.append("account_id", String(options.accountId));
-    if (options.period) {
-      form.append("period_start", options.period.start);
-      form.append("period_end", options.period.end);
-    }
+  /** Reads a Statement without storing it. */
+  previewStatement: (file: File, options: ImportOptions = {}) =>
+    request<StatementPreview>("/api/import/preview", { method: "POST", body: importForm(file, options) }),
+
+  /** Stores a Statement; with `review`, as the user reviewed it. */
+  importStatement: (file: File, options: ImportOptions = {}, review?: StatementReview) => {
+    const form = importForm(file, options);
+    if (review) form.append("review", JSON.stringify(review));
     return request<ImportResult>("/api/import", { method: "POST", body: form });
   },
 
