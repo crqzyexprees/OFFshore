@@ -41,24 +41,33 @@ _PERIOD_RANGE = re.compile(rf"({_DATE})\s*(?:-|–|—|to|through|thru)\s*({_DAT
 _PERIOD_OPEN_CLOSE = re.compile(
     rf"opening\s+date:?\s*({_DATE}).*?closing\s+date:?\s*({_DATE})", re.I | re.S
 )
+_CLOSING_DATE = re.compile(rf"closing\s*date:?\s*({_DATE})", re.I)
+_DAYS_IN_PERIOD = re.compile(r"days\s*in\s*billing\s*period:?\s*(\d{1,2})\b", re.I)
 _PERIOD_KEYWORD = re.compile(r"period|opening|closing|billing|statement|cycle", re.I)
 _MAX_PERIOD_DAYS = 62
 
 _LAST_FOUR = (
     re.compile(r"ending\s+in\s*:?\s*(\d{4})\b", re.I),
     re.compile(r"ending\s*:?\s*(\d{4})\b", re.I),
+    # American Express shows five digits ("Account Ending 2-21001"); the card's last four end them.
+    re.compile(r"ending\s*[:-]?\s*(?:\d-)?\d(\d{4})\b", re.I),
     re.compile(r"(?:[x*•]\s?){4,}[\s-]*(\d{4})\b", re.I),
 )
 
 _ROW_DATE = r"\d{1,2}/\d{1,2}(?:/\d{2,4})?"
 _ROW_AMOUNT = r"\(?[-+]?\$?[-+]?[\d,]*\d\.\d{2}\)?(?:\s?CR\b|-)?"
 # A Transaction line starts with its date (optionally a posting date too) and
-# has an amount after the description; anything after that (a running
-# balance) is ignored.
+# has an amount after the description, and perhaps the running balance after it.
+# A date may carry a mark (American Express stars posting dates: "12/27/13*").
 _LINE = re.compile(
-    rf"^\s*({_ROW_DATE})(?:\s+{_ROW_DATE})?\s+(.+?)\s+({_ROW_AMOUNT})(?:\s|$)", re.I
+    rf"^\s*({_ROW_DATE})\*?(?:\s+{_ROW_DATE}\*?)?\s+(.+?)\s+({_ROW_AMOUNT})(?:\s+({_ROW_AMOUNT}))?(?:\s|$)", re.I
 )
-_CELL_DATE = re.compile(rf"^\s*({_ROW_DATE})\s*$")
+# A dated line with a description, as a row starts: its amount is missing or unreadable.
+_UNREADABLE_ROW = re.compile(rf"^\s*{_ROW_DATE}\*?\s+[A-Za-z*&#][^\n]{{2,}}$")
+_CELL_DATE = re.compile(rf"^\s*({_ROW_DATE})\*?\s*$")
+_OPENING_BALANCE = re.compile(
+    r"(?:opening|beginning|previous|starting)\s+balance\b[^\d\n]{0,40}?(\(?-?\$?[\d,]*\d\.\d{2}\)?)", re.I
+)
 _CELL_AMOUNT = re.compile(rf"^\s*{_ROW_AMOUNT}\s*$", re.I)
 
 
@@ -70,6 +79,7 @@ class RawRow:
     description: str
     amount: str
     source: str
+    balance: str | None = None  # the running balance printed after the amount
 
 
 @dataclass(frozen=True)
@@ -85,7 +95,8 @@ class Row:
 def detect_bank(document: Document) -> str | None:
     first_page = (document.pages[0].text if document.pages else "").lower()
     for bank, marker in _BANK_MARKERS:
-        if marker in first_page:
+        # Whole words only: "card purchase" doesn't make a Statement Chase's.
+        if re.search(rf"\b{re.escape(marker)}\b", first_page):
             return bank
     return None
 
@@ -105,6 +116,10 @@ def find_period(document: Document) -> tuple[date, date] | None:
                 return period
     if match := _PERIOD_OPEN_CLOSE.search(text):
         return _as_period(match[1], match[2])
+    # American Express prints the closing date and how many days the period has.
+    closing, days = _CLOSING_DATE.search(text), _DAYS_IN_PERIOD.search(text)
+    if closing and days and (end := _parse_full_date(closing[1])) and 0 < int(days[1]) <= _MAX_PERIOD_DAYS:
+        return end - timedelta(days=int(days[1]) - 1), end
     return None
 
 
@@ -122,16 +137,40 @@ def read_rows(
     read ({"line", "reason"}). Zero-amount rows are dropped."""
     start, end = period
     rows, rejected = [], []
+    opening = _OPENING_BALANCE.search(document.text)
+    previous = _balance(opening[1]) if opening else None
     for raw in _find_rows(document):
+        if not raw.amount:
+            rejected.append({"line": raw.source, "reason": "the amount can't be read"})
+            previous = None
+            continue
         try:
             when = _resolve_date(raw.date, start, end)
             cents, negative = _parse_amount(raw.amount)
         except ValueError as e:
             rejected.append({"line": raw.source, "reason": str(e)})
             continue
+        balance = _balance(raw.balance)
+        direction = _direction(negative, account_kind)
+        # Debit and credit columns print both unsigned; the running balance says which it was.
+        if previous is not None and balance is not None and abs(balance - previous) == cents:
+            grew = balance > previous
+            direction = ("out" if grew else "in") if account_kind == "credit_card" else ("in" if grew else "out")
+        previous = balance if balance is not None else None
         if cents:
-            rows.append(Row(when, raw.description, cents, _direction(negative, account_kind)))
+            rows.append(Row(when, raw.description, cents, direction))
     return rows, rejected
+
+
+def _balance(text: str | None) -> int | None:
+    """A printed balance in cents (negative when overdrawn), or None."""
+    if text is None:
+        return None
+    try:
+        cents, negative = _parse_amount(text)
+    except ValueError:
+        return None
+    return -cents if negative else cents
 
 
 def _direction(negative: bool, account_kind: str) -> str:
@@ -154,7 +193,11 @@ def _rows_from_text(text: str) -> list[RawRow]:
     rows = []
     for line in text.splitlines():
         if match := _LINE.match(line):
-            rows.append(RawRow(match[1], match[2].strip(), match[3], line.strip()))
+            rows.append(RawRow(match[1].rstrip("*"), match[2].strip(), match[3], line.strip(), match[4]))
+        elif _UNREADABLE_ROW.match(line):
+            # Dated like a row, but no amount can be read (a scan read "$9.99" as "$99$",
+            # or missed it): reported, so it's never lost without a word.
+            rows.append(RawRow("", "", "", line.strip()))
     return rows
 
 
@@ -172,10 +215,11 @@ def _rows_from_table(table: list[list[str]]) -> list[RawRow]:
             continue
         between = [c.strip() for c in cells[date_col + 1 : amount_col] if c.strip()]
         description = max(between, key=len, default="")
+        balance = next((c.strip() for c in cells[amount_col + 1 :] if _CELL_AMOUNT.match(c)), None)
         if description:
             rows.append(
-                RawRow(cells[date_col].strip(), description, cells[amount_col].strip(),
-                       " | ".join(c.strip() for c in cells))
+                RawRow(cells[date_col].strip().rstrip("*"), description, cells[amount_col].strip(),
+                       " | ".join(c.strip() for c in cells), balance)
             )
     return rows
 
