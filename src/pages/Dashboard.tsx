@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis } from "recharts";
+import { Bar, BarChart, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import { AlertTriangle, ChevronRight, PieChart as PieIcon } from "lucide-react";
 import { Account, BudgetLine, db, Person, Spending, Statement } from "../lib/db";
 import { formatMoney } from "../lib/reference";
@@ -19,6 +19,13 @@ const shortMonth = (month: string) => monthLabel(month).split(" ")[0].slice(0, 3
 function change(current: number, previous: number): number | null {
   return previous > 0 ? ((current - previous) / previous) * 100 : null;
 }
+
+/** A bar's amount, short enough to sit above it: "$519", "$1.6k". Empty months get none. */
+const barLabel = (value: unknown) => {
+  const dollars = Number(value) / 100;
+  if (!dollars) return "";
+  return dollars >= 1000 ? `$${(dollars / 1000).toFixed(1)}k` : `$${Math.round(dollars)}`;
+};
 
 type Destination = "budgeting" | "links" | "statements" | "shared";
 
@@ -149,23 +156,21 @@ export function Dashboard({ onImport, onGo }: { onImport: () => void; onGo: (pag
 
       <Card className="p-6 mb-6">
         <CardTitle>Month over month</CardTitle>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-          <div className="rounded-xl border border-line p-4">
-            <p className="text-sm text-muted">{monthLabel(month)}</p>
-            <p className="text-2xl font-bold text-ink tabular-nums mt-2">{formatMoney(total)}</p>
-            <p className="text-sm text-muted mt-1">Purchases minus refunds; transfers and payments excluded</p>
-          </div>
-          <div className="rounded-xl border border-line p-4">
-            <p className="text-sm text-muted">{monthLabel(shiftMonth(month, -1))}</p>
-            <p className="text-2xl font-bold text-ink tabular-nums mt-2">{formatMoney(previousTotal)}</p>
-            <p className={`text-sm mt-1 ${pct === null ? "text-muted" : pct > 0 ? "text-red-600 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>
-              {pct === null ? "Nothing to compare with" : `${pct > 0 ? "Up" : "Down"} ${Math.abs(pct).toFixed(1)}% this month`}
-            </p>
-          </div>
-        </div>
+        <p className="mb-4 -mt-2 text-sm text-muted">
+          {pct === null ? (
+            "Nothing earlier to compare with."
+          ) : (
+            <>
+              <span className={pct > 0 ? "text-red-600 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}>
+                {pct > 0 ? "Up" : "Down"} {Math.abs(pct).toFixed(1)}%
+              </span>{" "}
+              from {monthLabel(shiftMonth(month, -1))} ({formatMoney(previousTotal)}).
+            </>
+          )}
+        </p>
         <div className="h-44">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={(history ?? []).map((h) => ({ month: h.month, cents: Math.max(0, totalOf(h.spending)) }))}>
+            <BarChart data={(history ?? []).map((h) => ({ month: h.month, cents: Math.max(0, totalOf(h.spending)) }))} margin={{ top: 22 }}>
               <XAxis
                 dataKey="month"
                 tickFormatter={shortMonth}
@@ -184,6 +189,7 @@ export function Dashboard({ onImport, onGo }: { onImport: () => void; onGo: (pag
                 {(history ?? []).map((h) => (
                   <Cell key={h.month} fill={h.month === month ? "var(--color-accent)" : "var(--color-field)"} />
                 ))}
+                <LabelList dataKey="cents" position="top" formatter={barLabel} fill="var(--color-muted)" fontSize={12} />
               </Bar>
             </BarChart>
           </ResponsiveContainer>

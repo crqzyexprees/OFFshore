@@ -11,8 +11,9 @@ from collections import defaultdict
 from dataclasses import asdict, dataclass, field
 from datetime import date
 
-from backend.ledger import unit_of_work
+from backend.ledger import known_purchases, unit_of_work
 from backend.prediction import CategoryPredictor, NoModel
+from backend.prediction.refunds import follow_purchases
 from backend.statement_import.document import Document, Page, read_pdf
 from backend.statement_import.exports import Export, ExportRow, is_export, read_export
 from backend.statement_import.kinds import OtherAccounts, decide_kind
@@ -161,7 +162,7 @@ def import_statement(
         rows, rejected = read_rows(document, period, account["kind"])
     kinds = [decide_kind(row.description, row.direction, account["kind"], others) for row in rows]
     categorized = [(row.description, row.cents, kind, row.date) for row, kind in zip(rows, kinds) if has_category(kind)]
-    predictions = iter(predictor.predict_many(categorized))
+    predictions = iter(follow_purchases(categorized, predictor.predict_many(categorized), known_purchases(conn)))
     transactions = [
         (row.date.isoformat(), row.description, row.cents, row.direction, kind,
          *(next(predictions) if has_category(kind) else (None, None)))

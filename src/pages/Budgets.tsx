@@ -5,7 +5,7 @@ import { formatMoney, useReference } from "../lib/reference";
 import { monthLabel, thisMonth } from "../lib/month";
 import { dollars, parseDollars } from "../lib/money";
 import { MonthPicker } from "../components/MonthPicker";
-import { Card, CardTitle, PageHeader, Stat, field } from "../components/ui";
+import { Card, CardTitle, PageHeader, Stat, buttonGhost, field } from "../components/ui";
 
 export function Budgets() {
   const reference = useReference();
@@ -44,7 +44,14 @@ export function Budgets() {
   const spentInBudgets = budgeted.reduce((sum, l) => sum + l.spent_cents, 0);
   const overCount = budgeted.filter((l) => l.spent_cents > (l.budget_cents ?? 0)).length;
   const unplanned = rows.filter((l) => l.budget_cents == null).reduce((sum, l) => sum + Math.max(0, l.spent_cents), 0);
-  const addable = (reference?.categories ?? []).filter((c) => !rows.some((l) => l.category === c));
+  // The table holds Budgets, and Categories the user is giving one; the rest
+  // of the month's spending is listed below it, each a click from a Budget.
+  const inTable = rows.filter((l) => l.budget_cents != null || extra.includes(l.category));
+  const unbudgeted = rows
+    .filter((l) => !inTable.includes(l) && l.spent_cents !== 0)
+    .sort((a, b) => b.spent_cents - a.spent_cents);
+  const addable = (reference?.categories ?? []).filter((c) => !inTable.some((l) => l.category === c) && !unbudgeted.some((l) => l.category === c));
+  const giveBudget = (category: string) => setExtra((x) => [...x, category]);
 
   return (
     <div>
@@ -79,7 +86,7 @@ export function Budgets() {
           actions={
             <select
               value=""
-              onChange={(e) => e.target.value && setExtra((x) => [...x, e.target.value])}
+              onChange={(e) => e.target.value && giveBudget(e.target.value)}
               className={field}
               aria-label="Add a category"
             >
@@ -108,11 +115,12 @@ export function Budgets() {
             <tbody>
               {lines === null ? (
                 <tr><td colSpan={4} className="py-6 px-4 text-muted">Loading…</td></tr>
-              ) : rows.length === 0 ? (
-                <tr><td colSpan={4} className="py-6 px-4 text-muted">No spending or budgets in {monthLabel(month)} yet. Add a category to plan one.</td></tr>
+              ) : inTable.length === 0 ? (
+                <tr><td colSpan={4} className="py-6 px-4 text-muted">No Budgets in {monthLabel(month)} yet. Set one below, or add a category.</td></tr>
               ) : (
-                rows.map((line) => (
-                  <BudgetRow key={line.category} line={line} saved={saved === line.category} onSave={save} />
+                inTable.map((line) => (
+                  <BudgetRow key={line.category} line={line} saved={saved === line.category} onSave={save}
+                    autoFocus={line.budget_cents == null && extra[extra.length - 1] === line.category} />
                 ))
               )}
             </tbody>
@@ -121,9 +129,27 @@ export function Budgets() {
 
         <div className="mt-4 border-t border-line pt-4 text-sm text-muted">
           Total budgeted: <span className="font-semibold text-ink tabular-nums">{formatMoney(planned)}</span>
-          <span className="ml-3 text-xs text-faint">Changes save as you go. Empty a budget to remove it from this month on.</span>
+          <span className="ml-3 text-xs text-faint">Changes save as you go. Empty a Budget to remove it from this month on.</span>
         </div>
       </Card>
+
+      {unbudgeted.length > 0 && (
+        <Card className="p-6 mt-6">
+          <CardTitle>Spending without a Budget</CardTitle>
+          <ul className="divide-y divide-line">
+            {unbudgeted.map((line) => (
+              <li key={line.category} className="flex items-center gap-3 py-2.5 text-sm">
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: categoryColor(line.category) }} />
+                <span className="flex-1 text-ink">{line.category}</span>
+                <span className={`tabular-nums ${line.spent_cents < 0 ? "text-emerald-700 dark:text-emerald-400" : "text-ink-soft"}`}>
+                  {formatMoney(line.spent_cents)}
+                </span>
+                <button className={buttonGhost} onClick={() => giveBudget(line.category)}>Set Budget</button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
     </div>
   );
 }
@@ -137,9 +163,10 @@ const BUDGET_TEXT = {
   over: "text-red-600 dark:text-red-400",
 };
 
-function BudgetRow({ line, saved, onSave }: {
+function BudgetRow({ line, saved, onSave, autoFocus }: {
   line: BudgetLine;
   saved: boolean;
+  autoFocus?: boolean;
   onSave: (category: string, cents: number | null) => void;
 }) {
   const remaining = line.budget_cents == null ? null : line.budget_cents - line.spent_cents;
@@ -155,12 +182,13 @@ function BudgetRow({ line, saved, onSave }: {
         </span>
       </td>
       <td className="py-3 px-4">
-        <AmountInput key={line.budget_cents} initial={line.budget_cents} saved={saved} onCommit={(c) => onSave(line.category, c)} />
+        <AmountInput key={line.budget_cents} initial={line.budget_cents} saved={saved} autoFocus={autoFocus}
+          onCommit={(c) => onSave(line.category, c)} />
       </td>
       <td className="py-3 px-4 tabular-nums text-ink-soft">{formatMoney(line.spent_cents)}</td>
       <td className="py-3 px-4 min-w-40">
         {remaining == null ? (
-          <span className="text-faint">No budget</span>
+          <span className="text-faint">Enter an amount</span>
         ) : (
           <>
             <span className={`tabular-nums ${BUDGET_TEXT[state]}`}>
@@ -177,9 +205,10 @@ function BudgetRow({ line, saved, onSave }: {
 }
 
 /** A dollar amount saved on Enter or when it loses focus. */
-function AmountInput({ initial, saved, onCommit }: {
+function AmountInput({ initial, saved, onCommit, autoFocus }: {
   initial: number | null;
   saved: boolean;
+  autoFocus?: boolean;
   onCommit: (cents: number | null) => void;
 }) {
   const [text, setText] = useState(dollars(initial));
@@ -191,6 +220,7 @@ function AmountInput({ initial, saved, onCommit }: {
     <span className="inline-flex items-center gap-2">
       <input
         value={text}
+        autoFocus={autoFocus}
         inputMode="decimal"
         aria-label="Budget"
         aria-invalid={parsed === undefined}

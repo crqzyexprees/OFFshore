@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { db, LinkSuggestion, SharedExpense, Transaction } from "../lib/db";
+import { dayLabel } from "../lib/month";
 import { formatMoney } from "../lib/reference";
 import { Card, CardTitle, PageHeader, Stat, buttonGhost, buttonPrimary, field } from "../components/ui";
 
@@ -106,8 +107,8 @@ export function Links({ onImportSplitwise }: { onImportSplitwise: () => void }) 
                   <div className="min-w-0 flex-1">
                     <p className="font-medium text-ink">{s.transaction.description}</p>
                     <p className="text-sm text-muted">
-                      Purchase {formatMoney(s.transaction.amount_cents)} on {s.transaction.date} ↔ {s.expense.description}{" "}
-                      {formatMoney(s.expense.total_cents)} on {s.expense.date}
+                      Purchase {formatMoney(s.transaction.amount_cents)} on {dayLabel(s.transaction.date)} ↔ {s.expense.description}{" "}
+                      {formatMoney(s.expense.total_cents)} on {dayLabel(s.expense.date)}
                     </p>
                   </div>
                   <span className="rounded-full bg-surface-muted px-2.5 py-0.5 text-xs text-ink-soft">{s.reason}</span>
@@ -181,14 +182,14 @@ function ManualLink({ expense, purchases, busy, onLink, onStandalone }: {
       <div className="min-w-0 flex-1">
         <p className="font-medium text-ink">{expense.description}</p>
         <p className="text-sm text-muted">
-          {expense.date} · {formatMoney(expense.total_cents)} · Your share {formatMoney(expense.your_share_cents)}
+          {dayLabel(expense.date)} · {formatMoney(expense.total_cents)} · Your share {formatMoney(expense.your_share_cents)}
         </p>
       </div>
       <select value={choice} onChange={(e) => setChoice(e.target.value)} className={`max-w-xs ${field}`} aria-label="Purchase">
         <option value="">{nearby.length ? "Choose the Purchase…" : "No Purchases nearby"}</option>
         {nearby.map((t) => (
           <option key={t.id} value={t.id}>
-            {t.date} · {t.description} · {formatMoney(t.amount_cents)}
+            {dayLabel(t.date)} · {t.description} · {formatMoney(t.amount_cents)}
           </option>
         ))}
       </select>

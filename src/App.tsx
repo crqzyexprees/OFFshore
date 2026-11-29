@@ -23,18 +23,26 @@ const NAV: { id: Page; label: string }[] = [
   { id: "transactions", label: "Transactions" },
   { id: "budgeting", label: "Budgeting" },
   { id: "shared", label: "Shared" },
-  { id: "links", label: "Links" },
   { id: "statements", label: "Statements" },
-  { id: "people", label: "People" },
-  { id: "groups", label: "Groups" },
   { id: "accounts", label: "Accounts" },
   { id: "settings", label: "Settings" },
 ];
 
+/** Sharing's pages, shown as tabs under Shared rather than in the top bar. */
+const SHARED_TABS: { id: Page; label: string }[] = [
+  { id: "shared", label: "Expenses" },
+  { id: "links", label: "Links" },
+  { id: "people", label: "People" },
+  { id: "groups", label: "Groups" },
+];
+
+/** The top-bar item a page belongs to. */
+const section = (page: Page): Page => (SHARED_TABS.some((t) => t.id === page) ? "shared" : page);
+
 // The page lives in the URL hash, so a reload stays on it.
 const pageFromHash = (): Page => {
   const id = window.location.hash.slice(1);
-  return NAV.some((item) => item.id === id) ? (id as Page) : "dashboard";
+  return [...NAV, ...SHARED_TABS].some((item) => item.id === id) ? (id as Page) : "dashboard";
 };
 
 function App() {
@@ -105,14 +113,14 @@ function App() {
           </button>
           {/* Tabs when they all fit; otherwise a menu, so no page is hidden off the edge. */}
           <PageMenu page={page} onChange={setPage} />
-          <nav className="no-scrollbar hidden min-w-0 flex-1 items-center gap-1 overflow-x-auto text-sm text-zinc-400 min-[1100px]:flex">
+          <nav className="no-scrollbar hidden min-w-0 flex-1 items-center gap-1 overflow-x-auto text-sm text-zinc-400 min-[900px]:flex">
             {NAV.map((item) => (
               <button
                 key={item.id}
                 onClick={() => setPage(item.id)}
-                aria-current={page === item.id ? "page" : undefined}
+                aria-current={section(page) === item.id ? "page" : undefined}
                 className={`shrink-0 rounded-md px-2.5 py-1.5 leading-none transition-colors ${
-                  page === item.id ? "bg-zinc-800 font-medium text-white" : "hover:bg-zinc-900 hover:text-white"
+                  section(page) === item.id ? "bg-zinc-800 font-medium text-white" : "hover:bg-zinc-900 hover:text-white"
                 }`}
               >
                 {item.label}
@@ -124,6 +132,7 @@ function App() {
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-6">
+        {section(page) === "shared" && <SharedTabs page={page} onChange={setPage} />}
         {page === "dashboard" && <Dashboard onImport={() => setPage("statements")} onGo={setPage} />}
         {page === "transactions" && (
           <Transactions
@@ -167,6 +176,26 @@ function App() {
   );
 }
 
+function SharedTabs({ page, onChange }: { page: Page; onChange: (page: Page) => void }) {
+  return (
+    <div role="tablist" aria-label="Shared" className="no-scrollbar mb-6 flex gap-1 overflow-x-auto border-b border-line">
+      {SHARED_TABS.map((tab) => (
+        <button
+          key={tab.id}
+          role="tab"
+          aria-selected={page === tab.id}
+          onClick={() => onChange(tab.id)}
+          className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-sm transition-colors ${
+            page === tab.id ? "border-ink font-medium text-ink" : "border-transparent text-muted hover:text-ink"
+          }`}
+        >
+          {tab.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function PageMenu({ page, onChange }: { page: Page; onChange: (page: Page) => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -185,14 +214,14 @@ function PageMenu({ page, onChange }: { page: Page; onChange: (page: Page) => vo
   }, [open]);
 
   return (
-    <div ref={ref} className="relative flex-1 min-[1100px]:hidden">
+    <div ref={ref} className="relative flex-1 min-[900px]:hidden">
       <button
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
         className="inline-flex items-center gap-1.5 rounded-md bg-zinc-800 px-2.5 py-1.5 text-sm font-medium leading-none text-white"
       >
-        {NAV.find((item) => item.id === page)?.label}
+        {NAV.find((item) => item.id === section(page))?.label}
         <ChevronDown size={14} className={`transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
@@ -206,11 +235,11 @@ function PageMenu({ page, onChange }: { page: Page; onChange: (page: Page) => vo
                 setOpen(false);
               }}
               className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm ${
-                page === item.id ? "bg-zinc-800 font-medium text-white" : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
+                section(page) === item.id ? "bg-zinc-800 font-medium text-white" : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
               }`}
             >
               {item.label}
-              {page === item.id && <Check size={14} />}
+              {section(page) === item.id && <Check size={14} />}
             </button>
           ))}
         </div>

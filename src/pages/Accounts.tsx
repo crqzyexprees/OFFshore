@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CreditCard, Landmark, Trash2 } from "lucide-react";
-import { db, Account, AccountKind } from "../lib/db";
+import { db, Account, AccountKind, Statement } from "../lib/db";
 import { accountKindName, bankName, useReference } from "../lib/reference";
 import { Card, CardTitle, PageHeader, buttonPrimary, field } from "../components/ui";
 
@@ -31,6 +31,19 @@ export function Accounts({ accounts, onChange }: AccountsProps) {
   const [lastFour, setLastFour] = useState("");
   const [color, setColor] = useState(COLORS[0]);
   const [error, setError] = useState<string | null>(null);
+  const [statements, setStatements] = useState<Statement[]>([]);
+
+  useEffect(() => {
+    db.getStatements().then(setStatements, () => setStatements([]));
+  }, [accounts]);
+
+  /** "Statements up to Nov 30, 2026", from the latest billing period end. */
+  const latestLabel = (id?: number) => {
+    const ends = statements.filter((st) => st.account_id === id).map((st) => st.period_end).sort();
+    if (ends.length === 0) return "No statements yet";
+    const latest = new Date(`${ends[ends.length - 1]}T00:00:00`);
+    return `${ends.length} statement${ends.length === 1 ? "" : "s"} · up to ${latest.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`;
+  };
 
   // Until the user picks, the first of each list the backend offers.
   const chosenKind = kind ?? reference?.account_kinds[0]?.id ?? null;
@@ -108,13 +121,20 @@ export function Accounts({ accounts, onChange }: AccountsProps) {
             </option>
           ))}
         </select>
-        <input
-          placeholder="Last 4 digits (lets statements be matched automatically)"
-          value={lastFour}
-          onChange={(e) => setLastFour(e.target.value.replace(/\D/g, ""))}
-          maxLength={4}
-          className={`w-full ${field}`}
-        />
+        <label className="block">
+          <input
+            placeholder="Last 4 digits"
+            aria-describedby="last-four-hint"
+            value={lastFour}
+            onChange={(e) => setLastFour(e.target.value.replace(/\D/g, ""))}
+            maxLength={4}
+            inputMode="numeric"
+            className={`w-full ${field}`}
+          />
+          <span id="last-four-hint" className="mt-1 block text-xs text-muted">
+            Lets statements be matched to this account automatically.
+          </span>
+        </label>
         <div className="flex gap-2">
           {COLORS.map((c) => (
             <button
@@ -163,6 +183,7 @@ export function Accounts({ accounts, onChange }: AccountsProps) {
                     {accountKindName(reference, a.kind)} · {bankName(reference, a.bank)}
                     {a.last_four ? ` •••• ${a.last_four}` : ""}
                   </p>
+                  <p className="text-xs text-faint">{latestLabel(a.id)}</p>
                 </div>
               </div>
               {confirming === a.id ? (

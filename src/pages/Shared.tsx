@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Pencil, Plus, Trash2, Users } from "lucide-react";
 import { db, Group, NewSharedExpense, Person, Settlement, SharedExpense, Transaction } from "../lib/db";
+import { dayLabel } from "../lib/month";
 import { categoryColor } from "../lib/categories";
 import { formatMoney, useReference } from "../lib/reference";
 import { dollars, parseDollars, splitEvenly, today } from "../lib/money";
@@ -147,7 +148,7 @@ export function Shared({ onLinks, onPeople, startImport = false, onImportClosed,
           <ul className="space-y-2">
             {settlements.map((s) => (
               <li key={s.id} className="flex items-center gap-3 rounded-xl border border-line px-4 py-3 text-sm">
-                <span className="w-24 shrink-0 tabular-nums text-muted">{s.date}</span>
+                <span className="w-24 shrink-0 tabular-nums text-muted" title={s.date}>{dayLabel(s.date)}</span>
                 <span className="flex-1 text-ink">
                   {s.direction === "from_them" ? `${s.name} paid you` : `You paid ${s.name}`}
                   {s.note && <span className="text-muted"> · {s.note}</span>}
@@ -185,7 +186,7 @@ function ExpenseRow({ expense: e, onLinks, onEdit, onDelete }: {
   return (
     <li className="rounded-xl border border-line px-4 py-3">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="w-24 shrink-0 text-sm tabular-nums text-muted">{e.date}</span>
+        <span className="w-24 shrink-0 text-sm tabular-nums text-muted" title={e.date}>{dayLabel(e.date)}</span>
         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: categoryColor(e.category) }} title={e.category} />
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium text-ink">{e.description}</p>

@@ -13,6 +13,10 @@ type Editing = { id: number; field: "kind" | "category" } | null;
 type Filter = { search: string; accountId: string; kind: string; category: string };
 const NO_FILTER: Filter = { search: "", accountId: "", kind: "", category: "" };
 
+/** "Nov 18": the page shows one month, so the year goes without saying. */
+const shortDate = (iso: string) =>
+  new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+
 export function Transactions({ accounts, onImport, onSplit, onShared }: {
   accounts: Account[];
   onImport: () => void;
@@ -255,8 +259,8 @@ export function Transactions({ accounts, onImport, onSplit, onShared }: {
               {shown.map((tx) => {
                 const account = accountById(tx.account_id);
                 return (
-                  <tr key={tx.id} className="border-b border-line-soft last:border-0 hover:bg-surface-muted/50">
-                    <td className="hidden sm:table-cell py-3 px-4 text-muted whitespace-nowrap tabular-nums">{tx.date}</td>
+                  <tr key={tx.id} className="group border-b border-line-soft last:border-0 hover:bg-surface-muted/50">
+                    <td className="hidden sm:table-cell py-3 px-4 text-muted whitespace-nowrap tabular-nums" title={tx.date}>{shortDate(tx.date)}</td>
                     <td className="py-3 px-4 max-w-xs">
                       <div className="flex items-center gap-2 min-w-0">
                         {accounts.length > 1 && account && (
@@ -274,7 +278,7 @@ export function Transactions({ accounts, onImport, onSplit, onShared }: {
                         )}
                       </div>
                       <div className="md:hidden mt-1.5 flex flex-wrap items-center gap-2">
-                        <span className="sm:hidden text-xs text-muted tabular-nums">{tx.date}</span>
+                        <span className="sm:hidden text-xs text-muted tabular-nums">{shortDate(tx.date)}</span>
                         {kindControl(tx)}
                         {categoryControl(tx)}
                       </div>
@@ -306,7 +310,8 @@ export function Transactions({ accounts, onImport, onSplit, onShared }: {
                         <button
                           onClick={() => onSplit(tx)}
                           title="Split this Purchase with other people"
-                          className="inline-flex items-center gap-1 rounded-md border border-line px-2 py-0.5 text-xs text-ink-soft hover:border-field hover:bg-surface-muted hover:text-ink"
+                          // Shown on the row under the pointer (always, on touch screens).
+                          className="inline-flex items-center gap-1 rounded-md border border-line px-2 py-0.5 text-xs text-ink-soft hover:border-field hover:bg-surface-muted hover:text-ink [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100"
                         >
                           <Split size={12} /> Split
                         </button>

@@ -13,3 +13,11 @@ export const monthLabel = (month: string) => {
   const [y, m] = month.split("-").map(Number);
   return new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" });
 };
+
+/** "Nov 13", or "Nov 13, 2025" when it isn't this year. */
+export const dayLabel = (iso: string) =>
+  new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    ...(iso.slice(0, 4) !== String(new Date().getFullYear()) && { year: "numeric" }),
+  });

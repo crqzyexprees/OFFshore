@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from backend.prediction import CategoryPredictor
+from backend.prediction.refunds import KnownPurchase, follow_purchases
 from backend.vocabulary import ACCOUNT_KINDS, CATEGORIES, CATEGORIZED_KINDS, KINDS, has_category, sql_list
 
 
@@ -256,6 +257,19 @@ def set_override(
         )
 
 
+def known_purchases(conn: sqlite3.Connection, *, by_user_only: bool = False) -> list[KnownPurchase]:
+    """Stored Purchases with their Category, for Refunds to follow (backend/prediction/refunds.py)."""
+    rows = conn.execute(
+        f"""SELECT description, date, COALESCE(override_category, category) AS category,
+                   category_confidence, override_category IS NOT NULL AS by_user
+            FROM transaction_view
+            WHERE effective_kind = 'purchase' AND COALESCE(override_category, category) IS NOT NULL
+              {"AND override_category IS NOT NULL" if by_user_only else ""}"""
+    )
+    return [KnownPurchase(r["description"], date.fromisoformat(r["date"]), r["category"],
+                          1.0 if r["by_user"] else r["category_confidence"], bool(r["by_user"])) for r in rows]
+
+
 def repredict(conn: sqlite3.Connection, predictor: CategoryPredictor) -> int:
     """Predicts again the Category of every categorized Transaction the user
     hasn't set one for, so one correction carries over to the same merchant's
@@ -265,9 +279,9 @@ def repredict(conn: sqlite3.Connection, predictor: CategoryPredictor) -> int:
             FROM transaction_view
             WHERE override_category IS NULL AND effective_kind IN ({sql_list(CATEGORIZED_KINDS)})"""
     ).fetchall()
-    predictions = predictor.predict_many(
-        [(r["description"], r["amount_cents"], r["kind"], date.fromisoformat(r["date"])) for r in rows]
-    )
+    items = [(r["description"], r["amount_cents"], r["kind"], date.fromisoformat(r["date"])) for r in rows]
+    # Purchases the user categorised keep their Category; the rest are in `items`.
+    predictions = follow_purchases(items, predictor.predict_many(items), known_purchases(conn, by_user_only=True))
     changed = [
         (category, confidence, r["id"])
         for r, (category, confidence) in zip(rows, predictions)
