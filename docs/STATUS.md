@@ -1,6 +1,6 @@
 # SplitLens: where things stand
 
-_Last updated 2026-11-29._
+_Last updated 2026-12-01._
 
 ## Done
 
@@ -31,7 +31,13 @@ _Last updated 2026-11-29._
   - A `v*` tag builds and publishes a Release (AppImage, deb, rpm).
 - **Versioning:** the version number lives only in `package.json` (`npm version X`).
 
-### On branch `scanned-statements` (pushed, not merged)
+### Updates (v0.2.0)
+
+- The app checks GitHub's latest release at start (can be turned off in Settings) and from Settings → Updates, and offers **Install and restart**.
+- Packages are signed; the app installs an update only if it's signed with the key at `~/.tauri/splitlens-updater.key` (also the `TAURI_SIGNING_PRIVATE_KEY` repo secret).
+- **Back up that key file.** Losing it means installed copies can't be updated by the app.
+
+### Image reading (merged into main for v0.2.0)
 
 - **Scans and photos (PNG/JPEG), and PDFs without text,** are read by RapidOCR on this computer.
   - Small models (31 MB) on ONNX Runtime: about 1 s per page and about 500 MB of memory, with no GPU, download or Ollama.
@@ -52,7 +58,7 @@ _Last updated 2026-11-29._
 
 ## Left to do
 
-### Image reading (before merging `scanned-statements`)
+### Image reading
 
 1. **Test on real statements of your own:** 10–20 photos and scans of different banks, all kept local, to measure the real error rate.
 2. **Check against the statement's printed totals.** Statements print totals such as "New Charges" and "Payments/Credits". Warn in the review when what was read doesn't add up. This catches a lost minus sign, a missed line, or a misread amount.
@@ -60,7 +66,6 @@ _Last updated 2026-11-29._
 4. **Fine-tuning the OCR recognizer:** only if item 1 shows frequent character errors that item 2 can't catch.
    - The plan: generate statement-style training lines, fine-tune PaddleOCR's recognizer, export it to ONNX, and keep it only if it beats the current model on the real test set.
 5. **App size:** OpenCV adds about 170 MB unpacked, probably 50–100 MB on the AppImage. Rebuild and check before releasing.
-6. Then merge to main, and update the README and the scan section of the glossary if anything changes.
 
 ### Features
 
@@ -70,13 +75,12 @@ _Last updated 2026-11-29._
 ### Housekeeping
 
 - **CI warning:** `actions/checkout@v4`, `setup-python@v5` and `setup-node@v4` run on the deprecated Node.js 20. Move them to the current major versions.
-- **Next release:** `npm version 0.2.0`, push the tag, and CI builds and publishes the AppImage, deb and rpm.
+- **Next release:** `npm version 0.2.1` (or similar), then `git push origin main v0.2.1`. CI builds, signs and publishes the release, and installed copies offer the update.
 - The installed Ollama models (moondream, qwen2.5) are no longer used by SplitLens and can be removed if you want the disk space back.
 
 ## How to pick up
 
 ```sh
-git checkout scanned-statements          # image reading + reader fixes
 .venv/bin/python -m pytest -q            # 158 tests
 npm test                                 # Vitest
 ```

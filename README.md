@@ -15,6 +15,7 @@ A fully local desktop app (**Tauri + React** UI, **Python** backend) that reads 
 - **Spending dashboard** — Category breakdown, Budgets over, Unlinked shared expenses, and Statement Gaps and Overlaps in one "Needs attention" list
 - **Credit cards and bank accounts** — every Transaction is a Purchase, Refund, Transfer, Income, Withdrawal or Reward (see [GLOSSARY.md](GLOSSARY.md))
 - **Budgets** — a monthly amount per Category, carried forward until you change it, shown against Spending
+- **Updates** — SplitLens checks GitHub for a newer release when it starts (or from Settings) and offers to install it; an update installs only if it's signed with the project's key
 - **App lock** — an optional password asked for when SplitLens starts, or after Lock now; it keeps others at this computer out of the app but doesn't encrypt the data on disk
 - **Backups** — save everything to `~/Documents/SplitLens Backups/`, optionally encrypted with a password (scrypt + AES-256-GCM); restoring keeps a copy of the data it replaces
 - **Overrides** — correct a Transaction's kind or Category; re-importing a Statement keeps them
@@ -130,6 +131,17 @@ The version lives in `package.json` only: Tauri reads it from there, and
 npm version 0.2.0      # bumps package.json and src-tauri/Cargo.toml, commits, tags v0.2.0
 git push origin main v0.2.0
 ```
+
+Pushing the tag builds and publishes the Release (`.github/workflows/release.yml`),
+including `latest.json`, which installed copies read to offer the update.
+
+**Update signing.** Release builds sign each package; the app installs an update
+only if its signature matches the public key in `src-tauri/tauri.conf.json`
+(`plugins.updater.pubkey`). The private key is at `~/.tauri/splitlens-updater.key`
+(local builds read it from there) and in the repository secret
+`TAURI_SIGNING_PRIVATE_KEY` (CI). Keep a copy somewhere safe: without it, new
+versions can't be signed, and installed copies won't accept a differently
+signed update.
 
 ## Project Structure
 
