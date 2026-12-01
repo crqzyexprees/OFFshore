@@ -74,8 +74,8 @@ _Last updated 2026-12-01._
 
 ### Housekeeping
 
-- **Set the signing secret so CI can release:** `gh secret set TAURI_SIGNING_PRIVATE_KEY < ~/.tauri/splitlens-updater.key`. Until then, the Release workflow stops at its signing check. v0.2.0 was built and signed locally and published by hand.
-- **Back up `~/.tauri/splitlens-updater.key`** (a password manager or offline copy). Without it, installed copies can't be updated.
+- Signing is set up: the repository secret `TAURI_SIGNING_PRIVATE_KEY` is set (2026-12-01), and the keys are also in `~/Documents/projects/signingkeys/`. v0.2.0 itself was built and signed locally and published by hand; the next tag builds in CI.
+- **Keep a copy of the private key off this computer** (a password manager or offline drive). Without it, installed copies can't be updated.
 - **Test the update end to end** at the next release (0.2.0 → 0.2.1): the banner appears, Install and restart replaces the AppImage, and it reopens as 0.2.1. v0.2.0's signatures were verified independently, but an install hasn't been run yet.
 - **App size:** OCR took the AppImage from 172 MB to 271 MB, and the deb and rpm from 105 MB to 228 MB. Could be trimmed by bundling only the OpenCV parts RapidOCR uses.
 - `npm audit` reports 12 vulnerabilities in dev/build dependencies; review them.
