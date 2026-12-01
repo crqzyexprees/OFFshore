@@ -74,6 +74,12 @@ _Last updated 2026-12-01._
 
 ### Housekeeping
 
+- **Set the signing secret so CI can release:** `gh secret set TAURI_SIGNING_PRIVATE_KEY < ~/.tauri/splitlens-updater.key`. Until then, the Release workflow stops at its signing check. v0.2.0 was built and signed locally and published by hand.
+- **Back up `~/.tauri/splitlens-updater.key`** (a password manager or offline copy). Without it, installed copies can't be updated.
+- **Test the update end to end** at the next release (0.2.0 → 0.2.1): the banner appears, Install and restart replaces the AppImage, and it reopens as 0.2.1. v0.2.0's signatures were verified independently, but an install hasn't been run yet.
+- **App size:** OCR took the AppImage from 172 MB to 271 MB, and the deb and rpm from 105 MB to 228 MB. Could be trimmed by bundling only the OpenCV parts RapidOCR uses.
+- `npm audit` reports 12 vulnerabilities in dev/build dependencies; review them.
+
 - **CI warning:** `actions/checkout@v4`, `setup-python@v5` and `setup-node@v4` run on the deprecated Node.js 20. Move them to the current major versions.
 - **Next release:** `npm version 0.2.1` (or similar), then `git push origin main v0.2.1`. CI builds, signs and publishes the release, and installed copies offer the update.
 - The installed Ollama models (moondream, qwen2.5) are no longer used by SplitLens and can be removed if you want the disk space back.
