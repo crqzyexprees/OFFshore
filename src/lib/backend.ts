@@ -29,6 +29,17 @@ export function reportUiReady() {
   if (inTauri) invoke("ui_ready").catch(() => {});
 }
 
+/** A newer published version of SplitLens. */
+export interface AvailableUpdate {
+  version: string;
+  current_version: string;
+  notes: string | null;
+  /** False when this copy can't replace itself; offer the download page instead. */
+  can_install: boolean;
+}
+
+export const RELEASES_PAGE = "https://github.com/crqzyexprees/OFFshore/releases/latest";
+
 export const shell = {
   getSafeMode: () => invoke<boolean>("get_safe_mode"),
   setSafeMode: (enabled: boolean) => invoke<void>("set_safe_mode", { enabled }),
@@ -36,4 +47,7 @@ export const shell = {
   /** Opens an email draft (`mailto:`) or a saved file in the desktop's default app. */
   openOutside: (target: string) =>
     inTauri ? invoke<void>("open_outside", { target }) : Promise.resolve(void window.open(target, "_blank")),
+  checkUpdate: () => invoke<AvailableUpdate | null>("check_update"),
+  /** Downloads, verifies and installs the update the last check found, then restarts. */
+  installUpdate: () => invoke<void>("install_update"),
 };

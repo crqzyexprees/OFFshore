@@ -2,7 +2,8 @@ name: Release
 
 # Pushing a version tag (`npm version 0.2.0 && git push origin main v0.2.0`)
 # builds the AppImage, .deb and .rpm the same way `npm run app:build` does
-# locally, and publishes them as that version's GitHub Release.
+# locally, and publishes them as that version's GitHub Release, with the
+# latest.json the in-app updater reads.
 on:
   push:
     tags: ["v*"]
@@ -21,6 +22,10 @@ jobs:
           version=$(node -p "require('./package.json').version")
           [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME but package.json says $version"; exit 1; }
       - name: Build in the Ubuntu 22.04 container
+        env:
+          # Signs each package for the in-app updater (the public key is in tauri.conf.json).
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: packaging/build-linux.sh
       - name: Publish the Release
         env:

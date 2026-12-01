@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Backups } from "../components/Backups";
 import { AppLockSettings } from "../components/AppLock";
+import { UpdateSettings } from "../components/Updates";
 import { LockStatus } from "../lib/db";
 import { inTauri, shell } from "../lib/backend";
 import { Card, CardTitle, PageHeader, buttonPrimary } from "../components/ui";
@@ -32,6 +33,7 @@ export function Settings({ lock, onLockChange }: { lock: LockStatus | null; onLo
       <div className="space-y-6">
       <Backups />
       <AppLockSettings status={lock} onChange={onLockChange} />
+      <UpdateSettings />
 
       {inTauri && (
       <Card className="p-6 space-y-3">

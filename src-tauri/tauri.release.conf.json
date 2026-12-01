@@ -2,6 +2,7 @@
   "bundle": {
     "resources": {
       "../build/sidecar/splitlens-backend/": "sidecar/"
-    }
+    },
+    "createUpdaterArtifacts": true
   }
 }

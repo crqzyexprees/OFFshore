@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { db, Account, LOCKED_EVENT, LockStatus, Transaction } from "./lib/db";
 import { LockScreen } from "./components/AppLock";
+import { UpdateBanner } from "./components/Updates";
 import { connectBackend, inTauri, reportUiReady, shell } from "./lib/backend";
 import { Dashboard } from "./pages/Dashboard";
 import { Transactions } from "./pages/Transactions";
@@ -156,6 +157,7 @@ function App() {
           <ThemeSwitch />
         </div>
       </header>
+      {inTauri && <UpdateBanner />}
 
       <main className="mx-auto max-w-7xl px-4 py-6">
         {section(page) === "shared" && <SharedTabs page={page} onChange={setPage} />}
